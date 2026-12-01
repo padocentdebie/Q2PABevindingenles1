@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>BTV Dashboard - Zaandam 2026</title>
+    <title>BTV Dashboard - Proces-Verbaal van Bevindingen (Zaandam 2026)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Firebase SDK -->
@@ -26,194 +26,595 @@
 
                 const app = firebase.initializeApp(firebaseConfig);
                 const db = firebase.database();
-                
-                console.log("Firebase geïnitialiseerd!");
 
-                // Globale variabelen
+                // Globale status
                 let currentUser = { naam: '', klas: '' };
+                let gameScore = 0;
+                let simScore = 0;
+                let currentQuestionIndex = 0;
+                let gameAnswered = false;
+                const simSelections = {};
 
-                // --- RESET FUNCTIE VOOR DATABASE ---
+                // Helper tegen HTML-injectie in feed
+                function escapeHtml(str) {
+                    return String(str || '')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#039;');
+                }
+
+                function updateTotalScore() {
+                    const el = document.getElementById('totalScoreBadge');
+                    if (el) el.innerText = `Score: ${gameScore + simScore} / 15`;
+                }
+
+                // --- SCHERM NAVIGATIE ---
+                window.goToScreen = function(num) {
+                    document.querySelectorAll('.les-screen').forEach(s => s.classList.add('hidden'));
+                    const target = document.getElementById(`screen-${num}`);
+                    if (target) target.classList.remove('hidden');
+
+                    document.querySelectorAll('.step-tab').forEach((btn, idx) => {
+                        if (idx + 1 === num) {
+                            btn.className = "step-tab flex-1 min-w-[155px] text-left p-3 rounded-lg border-2 border-[#002d5e] bg-[#002d5e] text-white transition shadow-sm";
+                        } else {
+                            btn.className = "step-tab flex-1 min-w-[155px] text-left p-3 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-900 transition";
+                        }
+                    });
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                };
+
+                // --- SCHERM 1: FEIT VS OORDEEL ---
+                window.showExample = function(type) {
+                    const box = document.getElementById('exampleBox');
+                    const btnBad = document.getElementById('btnExBad');
+                    const btnGood = document.getElementById('btnExGood');
+
+                    if (type === 'bad') {
+                        btnBad.className = "px-4 py-2 rounded-lg text-sm font-bold bg-red-600 text-white transition";
+                        btnGood.className = "px-4 py-2 rounded-lg text-sm font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition";
+                        box.className = "mt-3 p-4 rounded-lg border-l-4 border-red-600 bg-red-50 text-red-900 text-sm";
+                        box.innerHTML = `<p class="font-medium">"De automobilist reed roekeloos als een gek over de Westzijde en heeft overduidelijk schuld aan het veroorzaken van zwaar letsel."</p>
+                        <p class="mt-2 text-xs text-red-700"><strong>Waarom fout?</strong> 'Roekeloos als een gek' en 'overduidelijk schuld' zijn eigen oordelen. Je neemt de taak van de Officier van Justitie en de Zittingsrechter over.</p>`;
+                    } else {
+                        btnGood.className = "px-4 py-2 rounded-lg text-sm font-bold bg-green-700 text-white transition";
+                        btnBad.className = "px-4 py-2 rounded-lg text-sm font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition";
+                        box.className = "mt-3 p-4 rounded-lg border-l-4 border-green-600 bg-green-50 text-green-900 text-sm";
+                        box.innerHTML = `<p class="font-medium">"Ik zag op de Westzijde een remspoor van 18 meter eindigend achter het voertuig. Een getuige verklaarde dat het verkeerslicht voor de personenauto rood uitstraalde toen deze de stopstreep passeerde. Het slachtoffer klaagde over hevige pijn in de rug en werd per ambulance vervoerd."</p>
+                        <p class="mt-2 text-xs text-green-800"><strong>Waarom goed?</strong> Je beschrijft controleerbare feiten en waarnemingen. Zo kunnen de lezers in de keten zelf de juiste conclusies trekken.</p>`;
+                    }
+                };
+
+                // --- SCHERM 2: DE PROCES-VERBAAL-KETEN (VOLUIT) ---
+                const ketenData = [
+                    {
+                        id: 'oc',
+                        naam: 'Operationeel Coördinator & Leidinggevende',
+                        sub: 'Eerste aanspreekpunt & Vervolgonderzoek',
+                        uitleg: 'Het Proces-Verbaal van Bevindingen is het eerste document voor de Operationeel Coördinator, leidinggevende en betrokken collega’s.',
+                        punten: [
+                            'Geeft direct overzicht bij de aansturing van het incident en verdere opsporingshandelingen.',
+                            'Fungeert als naslagwerk bij vervolgonderzoek.',
+                            'Essentieel bij onderzoek waarbij meer collega’s betrokken zijn, zodat iedereen over dezelfde vastgelegde feiten beschikt.'
+                        ]
+                    },
+                    {
+                        id: 'hovj',
+                        naam: 'Hulpofficier van Justitie (en parket)',
+                        sub: 'Eerste juridische toetsing',
+                        uitleg: 'De Hulpofficier van Justitie en het parket vormen de poortwachter voordat een dossier doorgaat.',
+                        punten: [
+                            'Toetst of het Proces-Verbaal door kan naar het Openbaar Ministerie.',
+                            'Controleert welke strafbare feiten zijn beschreven.',
+                            'Beoordeelt of er voldoende aanwijzingen zijn.',
+                            'Controleert of de opsporingsambtenaar correct heeft gehandeld (bevoegdheden, procedure en wettelijke voorschriften).'
+                        ]
+                    },
+                    {
+                        id: 'ovj',
+                        naam: 'Officier van Justitie',
+                        sub: 'Vervolging & Bewijsvoering',
+                        uitleg: 'De Officier van Justitie bepaalt op basis van het Proces-Verbaal of en waarvoor iemand vervolgd wordt.',
+                        punten: [
+                            'Stelt de strafbare feiten definitief vast.',
+                            'Gebruikt de beschreven strafbare feiten uit jouw Proces-Verbaal.',
+                            'Steunt op de beschreven bewijzen en bouwt hiermee de juridische argumenten op.'
+                        ]
+                    },
+                    {
+                        id: 'advocaat',
+                        naam: 'Advocaat',
+                        sub: 'Kritische toetsing & Verdediging',
+                        uitleg: 'De Advocaat leest het Proces-Verbaal uiterst kritisch vanuit het belang van de verdachte.',
+                        punten: [
+                            'Gaat "wrikken" aan de tekst om zwakke plekken of onzorgvuldigheden te vinden.',
+                            'Zoekt gericht naar ontlastende informatie.',
+                            'Probeert het ten laste gelegde te verminderen of van tafel te krijgen.',
+                            'Stelt de waarheidsvraag: staat de volledige waarheid wel in het Proces-Verbaal?'
+                        ]
+                    },
+                    {
+                        id: 'rc',
+                        naam: 'Rechter-Commissaris',
+                        sub: 'Dwangmiddelen & Voorarrest',
+                        uitleg: 'De Rechter-Commissaris neemt ingrijpende beslissingen tijdens het vooronderzoek.',
+                        punten: [
+                            'Krijgt bij eenvoudige zaken inzage in het Proces-Verbaal (anders via toegezegde stukken).',
+                            'Bepaalt aan de hand van het Proces-Verbaal of dwangbevelen worden afgegeven.',
+                            'Beslist op basis van het Proces-Verbaal over het in bewaring nemen van een verdachte.'
+                        ]
+                    },
+                    {
+                        id: 'griffier',
+                        naam: 'Zittingsgriffier',
+                        sub: 'Voorbereiden zitting & Concepttekst vonnis',
+                        uitleg: 'De Zittingsgriffier vormt de rechterhand van de rechtbank tijdens en rondom de zitting.',
+                        punten: [
+                            'Bereidt de zitting voor aan de hand van het Proces-Verbaal.',
+                            'Schrijft het Proces-Verbaal van de zitting.',
+                            'Stelt de concepttekst van het vonnis op met bewijs en een samenvatting uit het Proces-Verbaal: de tenlastelegging, de bewijzen én de belastende of ontlastende informatie voor het vonnis.'
+                        ]
+                    },
+                    {
+                        id: 'rechter',
+                        naam: 'Zittingsrechter',
+                        sub: 'Eindoordeel & Strafmaat',
+                        uitleg: 'De Zittingsrechter trekt de definitieve conclusies op basis van de feiten die jij hebt aangeleverd.',
+                        punten: [
+                            'Toetst of bij de opsporing aan alle wettelijke eisen is voldaan.',
+                            'Beoordeelt of er een strafbaar feit is gepleegd.',
+                            'Weegt de bewijsbare feiten.',
+                            'Gebruikt relevante informatie (zoals gevolgen en omstandigheden) voor het bepalen van de juiste strafmaat.'
+                        ]
+                    }
+                ];
+
+                function initKeten() {
+                    const list = document.getElementById('ketenList');
+                    if (!list) return;
+                    list.innerHTML = ketenData.map((k, idx) => `
+                        <button onclick="selectKeten('${k.id}', this)" class="keten-btn w-full text-left p-3 rounded-lg border transition flex justify-between items-center ${idx === 0 ? 'bg-[#002d5e] text-white border-[#002d5e]' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-900'}">
+                            <div>
+                                <div class="font-bold text-sm">${idx + 1}. ${k.naam}</div>
+                                <div class="text-xs opacity-75">${k.sub}</div>
+                            </div>
+                            <span class="font-bold">›</span>
+                        </button>
+                    `).join('');
+                    selectKeten(ketenData[0].id);
+                }
+
+                window.selectKeten = function(id, btnEl) {
+                    const item = ketenData.find(k => k.id === id);
+                    if (!item) return;
+                    if (btnEl) {
+                        document.querySelectorAll('.keten-btn').forEach(b => {
+                            b.className = "keten-btn w-full text-left p-3 rounded-lg border transition flex justify-between items-center bg-white text-slate-700 border-slate-200 hover:border-blue-900";
+                        });
+                        btnEl.className = "keten-btn w-full text-left p-3 rounded-lg border transition flex justify-between items-center bg-[#002d5e] text-white border-[#002d5e]";
+                    }
+                    document.getElementById('ketenDetail').innerHTML = `
+                        <span class="inline-block bg-yellow-100 text-yellow-900 text-xs font-bold px-2.5 py-1 rounded mb-2">${item.sub}</span>
+                        <h3 class="text-xl font-bold text-[#002d5e] mb-2">${item.naam}</h3>
+                        <p class="text-sm text-slate-600 mb-4">${item.uitleg}</p>
+                        <ul class="space-y-2">
+                            ${item.punten.map(p => `
+                                <li class="flex items-start gap-2 text-sm text-slate-800 bg-white p-2.5 rounded border border-slate-200">
+                                    <span class="text-yellow-600 font-bold">→</span>
+                                    <span>${p}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    `;
+                };
+
+                // --- SCHERM 3: KENNISSPEL ---
+                const gameQuestions = [
+                    {
+                        round: 'Ronde 1: Wie in de Proces-Verbaal-keten spreekt hier?',
+                        quote: '"Ik toets of het Proces-Verbaal door kan naar het Openbaar Ministerie, of er strafbare feiten en voldoende aanwijzingen zijn en of er correct is gehandeld."',
+                        options: ['Hulpofficier van Justitie (en parket)', 'Zittingsgriffier', 'Advocaat', 'Rechter-Commissaris'],
+                        correct: 0,
+                        explain: 'Juist! De Hulpofficier van Justitie (en het parket) voert deze eerste toets uit voordat het dossier naar het Openbaar Ministerie gaat.'
+                    },
+                    {
+                        round: 'Ronde 1: Wie in de Proces-Verbaal-keten spreekt hier?',
+                        quote: '"Ik ga wrikken aan het Proces-Verbaal: ik zoek naar ontlastende informatie om het ten laste gelegde voor mijn cliënt te verminderen."',
+                        options: ['Officier van Justitie', 'Advocaat', 'Operationeel Coördinator', 'Zittingsrechter'],
+                        correct: 1,
+                        explain: 'Klopt! De Advocaat zoekt naar ontlastende informatie, probeert het ten laste gelegde te verminderen en toetst of de volledige waarheid is opgeschreven.'
+                    },
+                    {
+                        round: 'Ronde 1: Wie in de Proces-Verbaal-keten spreekt hier?',
+                        quote: '"Ik bepaal aan de hand van het Proces-Verbaal of er dwangbevelen worden afgegeven of dat de verdachte in bewaring wordt genomen."',
+                        options: ['Hulpofficier van Justitie', 'Officier van Justitie', 'Rechter-Commissaris', 'Zittingsgriffier'],
+                        correct: 2,
+                        explain: 'Helemaal goed! De Rechter-Commissaris krijgt bij eenvoudige zaken inzage in het Proces-Verbaal (anders toegezegde stukken) en beslist over dwangbevelen en in bewaring nemen.'
+                    },
+                    {
+                        round: 'Ronde 1: Wie in de Proces-Verbaal-keten spreekt hier?',
+                        quote: '"Ik bereid de zitting voor, schrijf het Proces-Verbaal van de zitting en maak een concepttekst voor het vonnis met de tenlastelegging, bewijzen en belastende of ontlastende informatie."',
+                        options: ['Zittingsgriffier', 'Zittingsrechter', 'Advocaat', 'Operationeel Coördinator'],
+                        correct: 0,
+                        explain: 'Exact! Dat zijn precies de taken van de Zittingsgriffier op basis van jouw Proces-Verbaal.'
+                    },
+                    {
+                        round: 'Ronde 1: Wie in de Proces-Verbaal-keten spreekt hier?',
+                        quote: '"Ik stel de strafbare feiten vast en gebruik de beschreven bewijzen en argumenten uit het Proces-Verbaal om tot vervolging over te gaan."',
+                        options: ['Rechter-Commissaris', 'Officier van Justitie', 'Hulpofficier van Justitie', 'Leidinggevende'],
+                        correct: 1,
+                        explain: 'Correct! De Officier van Justitie stelt de strafbare feiten definitief vast op basis van het Proces-Verbaal.'
+                    },
+                    {
+                        round: 'Ronde 1: Wie in de Proces-Verbaal-keten spreekt hier?',
+                        quote: '"Ik gebruik dit eerste document als naslagwerk voor vervolgonderzoek en om het team aan te sturen wanneer er meerdere collega’s bij het onderzoek betrokken zijn."',
+                        options: ['Operationeel Coördinator', 'Advocaat', 'Rechter-Commissaris', 'Zittingsgriffier'],
+                        correct: 0,
+                        explain: 'Juist! De Operationeel Coördinator (en leidinggevende) gebruikt het Proces-Verbaal als eerste document en naslagwerk voor sturing en samenwerking.'
+                    },
+                    {
+                        round: 'Ronde 2: Scan het fragment (Wat staat hier?)',
+                        quote: '"Voordat ik vragen stelde over het ongeval gaf ik de bestuurder om 14:32 uur de cautie en vorderde op grond van artikel 160 Wegenverkeerswet inzage in zijn rijbewijs."',
+                        options: ['Onderzoeksverslag: bevoegdheden & wettelijke voorschriften', 'Juridisch: ontlastend feit', 'Verboden eigen oordeel', 'Gevolgen van het feit'],
+                        correct: 0,
+                        explain: 'Goed gezien! In het onderzoeksverslag verantwoord je hoe je hebt gehandeld, hoe je bevoegdheden hebt ingezet, welke procedure je volgde en welke wettelijke voorschriften zijn uitgevoerd.'
+                    },
+                    {
+                        round: 'Ronde 2: Scan het fragment (Wat staat hier?)',
+                        quote: '"Getuige Jansen verklaarde dat de motorrijder zonder werkende koplamp reed in de laagstaande zon en plotseling van rijstrook wisselde."',
+                        options: ['Juridisch: belastend feit voor de automobilist', 'Juridisch: ontlastend feit/omstandigheid', 'Onderzoeksverslag: procedure', 'Verboden eigen oordeel'],
+                        correct: 1,
+                        explain: 'Dit is een ontlastend feit/omstandigheid voor de automobilist. Voor de waarheidsvinding moet je zowel belastende als ontlastende feiten eerlijk opnemen.'
+                    },
+                    {
+                        round: 'Ronde 2: Scan het fragment (Wat staat hier?)',
+                        quote: '"De motorrijder liep door de val een gebroken sleutelbeen op en zijn motorfiets had aan de rechterzijde zware kapschade."',
+                        options: ['Juridisch: gevolgen van het strafbare feit', 'Onderzoeksverslag: inzet bevoegdheid', 'Verboden eigen oordeel', 'Advies over de strafmaat'],
+                        correct: 0,
+                        explain: 'Juist! Dit beschrijft feitelijk de gevolgen van het feit (letsel en schade), o.a. van belang voor de Zittingsrechter bij het bepalen van de strafmaat.'
+                    },
+                    {
+                        round: 'Ronde 2: Scan het fragment (Wat staat hier?)',
+                        quote: '"Naar mijn mening is de verdachte een onverbeterlijke verkeershufter die zijn rijbewijs voor minstens twee jaar kwijt moet raken."',
+                        options: ['Juridisch: belastende omstandigheid', 'Doelgericht slot', 'Verboden eigen oordeel', 'Onderzoeksverslag'],
+                        correct: 2,
+                        explain: 'Fout geschreven! Zelf niet oordelen, maar maak conclusies mogelijk. De Zittingsrechter bepaalt de strafmaat, niet de verbalisant.'
+                    }
+                ];
+
+                function renderQuestion() {
+                    const area = document.getElementById('gameArea');
+                    if (!area) return;
+
+                    if (currentQuestionIndex >= gameQuestions.length) {
+                        area.innerHTML = `
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center">
+                                <h3 class="text-xl font-bold text-[#002d5e] mb-2">Spel afgerond!</h3>
+                                <p class="text-slate-700 mb-4">Jouw score: <strong class="text-green-700 text-lg">${gameScore} / ${gameQuestions.length}</strong></p>
+                                <div class="flex flex-wrap justify-center gap-3">
+                                    <button onclick="restartGame()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-sm hover:bg-slate-100 transition">Opnieuw spelen</button>
+                                    <button onclick="shareGameScore()" class="px-4 py-2 rounded-lg bg-[#002d5e] text-white font-bold text-sm hover:bg-blue-900 transition">Deel score in Live Eenheidsfeed</button>
+                                    <button onclick="goToScreen(4)" class="px-4 py-2 rounded-lg bg-yellow-500 text-slate-900 font-bold text-sm hover:bg-yellow-400 transition">Door naar de Simulatie →</button>
+                                </div>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    gameAnswered = false;
+                    const q = gameQuestions[currentQuestionIndex];
+                    document.getElementById('gameProgress').innerText = `Vraag ${currentQuestionIndex + 1} van ${gameQuestions.length}`;
+                    document.getElementById('gameScoreText').innerText = `Spelscore: ${gameScore} / ${gameQuestions.length}`;
+
+                    area.innerHTML = `
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-5">
+                            <span class="inline-block bg-yellow-100 text-yellow-900 text-xs font-bold px-2.5 py-1 rounded mb-2">${q.round}</span>
+                            <p class="text-base md:text-lg font-bold text-[#002d5e] mb-4">${q.quote}</p>
+                            <div class="grid md:grid-cols-2 gap-3">
+                                ${q.options.map((opt, idx) => `
+                                    <button onclick="answerQuestion(${idx}, this)" class="game-opt text-left p-3.5 rounded-lg border border-slate-300 bg-white font-semibold text-sm text-slate-800 hover:border-[#002d5e] hover:bg-blue-50 transition">
+                                        ${opt}
+                                    </button>
+                                `).join('')}
+                            </div>
+                            <div id="gameFeedback" class="hidden mt-4 p-3.5 rounded-lg text-sm"></div>
+                            <div id="nextQWrap" class="hidden mt-4 text-right">
+                                <button onclick="nextQuestion()" class="px-5 py-2 rounded-lg bg-[#002d5e] text-white font-bold text-sm hover:bg-blue-900 transition">Volgende vraag →</button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                window.answerQuestion = function(idx, btnEl) {
+                    if (gameAnswered) return;
+                    gameAnswered = true;
+                    const q = gameQuestions[currentQuestionIndex];
+                    const buttons = document.querySelectorAll('.game-opt');
+                    const fb = document.getElementById('gameFeedback');
+
+                    buttons.forEach(b => b.disabled = true);
+
+                    if (idx === q.correct) {
+                        gameScore++;
+                        btnEl.className = "game-opt text-left p-3.5 rounded-lg border-2 border-green-600 bg-green-100 font-bold text-sm text-green-900";
+                        fb.className = "mt-4 p-3.5 rounded-lg text-sm bg-green-50 border border-green-300 text-green-900";
+                        fb.innerHTML = `<strong>Goed! (+1 punt)</strong><br>${q.explain}`;
+                    } else {
+                        btnEl.className = "game-opt text-left p-3.5 rounded-lg border-2 border-red-600 bg-red-100 font-bold text-sm text-red-900";
+                        buttons[q.correct].className = "game-opt text-left p-3.5 rounded-lg border-2 border-green-600 bg-green-100 font-bold text-sm text-green-900";
+                        fb.className = "mt-4 p-3.5 rounded-lg text-sm bg-red-50 border border-red-300 text-red-900";
+                        fb.innerHTML = `<strong>Niet juist.</strong><br>${q.explain}`;
+                    }
+
+                    document.getElementById('gameScoreText').innerText = `Spelscore: ${gameScore} / ${gameQuestions.length}`;
+                    updateTotalScore();
+                    document.getElementById('nextQWrap').classList.remove('hidden');
+                };
+
+                window.nextQuestion = function() {
+                    currentQuestionIndex++;
+                    renderQuestion();
+                };
+
+                window.restartGame = function() {
+                    currentQuestionIndex = 0;
+                    gameScore = 0;
+                    updateTotalScore();
+                    renderQuestion();
+                };
+
+                window.shareGameScore = function() {
+                    if (!currentUser.naam || !currentUser.klas) {
+                        alert("U bent niet ingelogd.");
+                        return;
+                    }
+                    db.ref(`btv_2026/${currentUser.klas}`).push({
+                        naam: currentUser.naam,
+                        type: 'Keten-Spel Score',
+                        txt: `Ik heb de Keten- & Feiten-Challenge afgerond met ${gameScore} van de ${gameQuestions.length} punten.`,
+                        feedback: 'Automatisch resultaat Spel',
+                        ts: Date.now()
+                    }).then(() => alert("Spelscore gedeeld in de Live Eenheidsfeed!"));
+                };
+
+                // --- SCHERM 4: SIMULATIE (ZAANDAM CASUS) ---
+                const simBlocksData = [
+                    {
+                        id: 'feit',
+                        title: '1. Juridisch: Strafbaar feit & Gevolgen',
+                        choices: [
+                            {
+                                score: 0,
+                                text: 'De bestuurder heeft een zwaar ongeluk veroorzaakt door als een idioot te rijden.',
+                                note: 'Oordelend en juridisch onbruikbaar.'
+                            },
+                            {
+                                score: 1,
+                                text: 'Ter plaatse bleek sprake van een mogelijke overtreding van artikel 5 Wegenverkeerswet (gevaar of hinder op de weg) bij een aanrijding op een 50 km/u-weg. Als gevolg hiervan raakte de motorrijder gewond aan rug en schouder (vervoerd per ambulance) en ontstond er zware kapschade aan de motorfiets.',
+                                note: 'Feitelijk strafbaar feit en concrete gevolgen beschreven.'
+                            }
+                        ]
+                    },
+                    {
+                        id: 'onderzoek',
+                        title: '2. Onderzoeksverslag: Handelen, Bevoegdheden, Procedure & Wettelijke voorschriften',
+                        choices: [
+                            {
+                                score: 1,
+                                text: 'Wij zetten de kruising direct af en boden eerste hulp. Vervolgens vorderden wij op grond van artikel 160 Wegenverkeerswet inzage in het rijbewijs van de bestuurder en namen een voorlopige ademtest af (uitslag: geen alcohol). Voorafgaand aan het verhoor gaven wij de verdachte om 14:32 uur de cautie en wezen hem op rechtsbijstand.',
+                                note: 'Handelen, bevoegdheden, procedure en wettelijke voorschriften volledig vastgelegd.'
+                            },
+                            {
+                                score: 0,
+                                text: 'We hebben de bestuurder meteen ondervraagd en zijn rijbewijs gepakt om te kijken wie hij was.',
+                                note: 'Geen bevoegdheidsgrondslag en geen cautie/voorschriften vermeld.'
+                            }
+                        ]
+                    },
+                    {
+                        id: 'belastend',
+                        title: '3. Juridisch: Belastende feiten en omstandigheden',
+                        choices: [
+                            {
+                                score: 0,
+                                text: 'De automobilist keek heel schuldig en wilde er duidelijk onderuit komen.',
+                                note: 'Geen controleerbaar bewijsmiddel, slechts een interpretatie.'
+                            },
+                            {
+                                score: 1,
+                                text: 'Wij zagen een remspoor van 18 meter van de personenauto voorbij de stopstreep. Getuige De Vries verklaarde dat het verkeerslicht voor de personenauto rood licht uitstraalde toen deze het kruispunt opreed.',
+                                note: 'Objectieve belastende sporen en getuigenverklaring.'
+                            }
+                        ]
+                    },
+                    {
+                        id: 'ontlastend',
+                        title: '4. Juridisch: Ontlastende feiten en omstandigheden',
+                        choices: [
+                            {
+                                score: 0,
+                                text: '[Ontlastende verklaring van getuige Jansen weglaten, anders wordt het lastiger voor de Officier van Justitie.]',
+                                note: 'In strijd met de waarheidsvinding; de Advocaat zal dit direct gebruiken.'
+                            },
+                            {
+                                score: 1,
+                                text: 'Getuige Jansen verklaarde dat de motorrijder zonder werkende verlichting in de laagstaande zon reed en vlak voor de kruising plotseling van rijstrook wisselde. Daarnaast bleek uit de ademtest dat de automobilist geen alcohol had genuttigd.',
+                                note: 'Ontlastende omstandigheden eerlijk en volledig opgenomen.'
+                            }
+                        ]
+                    },
+                    {
+                        id: 'slot',
+                        title: '5. Doelgericht schrijven: Conclusies mogelijk maken (zonder eigen oordeel)',
+                        choices: [
+                            {
+                                score: 1,
+                                text: 'Alle sporen, schetsen, verklaringen van getuigen en de verdachte zijn bijgevoegd zodat de vervolgings- en zittingsinstanties de feiten en omstandigheden zelfstandig kunnen beoordelen.',
+                                note: 'Maakt conclusies mogelijk zonder zelf op de stoel van de rechter te gaan zitten.'
+                            },
+                            {
+                                score: 0,
+                                text: 'Ik concludeer dat de automobilist volledig schuldig is en minimaal een hoge geldboete en rijontzegging verdient.',
+                                note: 'Verboden eigen oordeel over schuld en strafmaat.'
+                            }
+                        ]
+                    }
+                ];
+
+                function initSimulation() {
+                    const container = document.getElementById('simBlocks');
+                    if (!container) return;
+                    container.innerHTML = simBlocksData.map(block => `
+                        <div class="bg-white border border-slate-200 rounded-lg p-4 mb-3" id="sim-block-${block.id}">
+                            <h4 class="font-bold text-sm text-[#002d5e] mb-2">${block.title}</h4>
+                            <div class="space-y-2">
+                                ${block.choices.map((c, idx) => `
+                                    <button onclick="selectSimChoice('${block.id}', ${idx}, this)" class="sim-choice w-full text-left p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs md:text-sm hover:border-blue-900 transition">
+                                        ${c.text}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                window.selectSimChoice = function(blockId, idx, btnEl) {
+                    simSelections[blockId] = idx;
+                    const parent = document.getElementById(`sim-block-${blockId}`);
+                    parent.querySelectorAll('.sim-choice').forEach(b => {
+                        b.className = "sim-choice w-full text-left p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs md:text-sm hover:border-blue-900 transition";
+                    });
+                    btnEl.className = "sim-choice w-full text-left p-3 rounded-lg border-2 border-[#002d5e] bg-blue-50 font-medium text-xs md:text-sm text-[#002d5e] transition";
+                };
+
+                window.evaluateSimulation = function() {
+                    for (const b of simBlocksData) {
+                        if (simSelections[b.id] === undefined) {
+                            alert(`Maak eerst een keuze bij: "${b.title}"`);
+                            return;
+                        }
+                    }
+
+                    let score = 0;
+                    const ok = {};
+                    const texts = {};
+                    simBlocksData.forEach(b => {
+                        const c = b.choices[simSelections[b.id]];
+                        score += c.score;
+                        ok[b.id] = c.score === 1;
+                        texts[b.id] = c.text;
+                    });
+
+                    simScore = score;
+                    updateTotalScore();
+
+                    const reviews = [
+                        {
+                            role: 'Operationeel Coördinator & Leidinggevende',
+                            pass: ok.feit && ok.onderzoek,
+                            good: 'Helder eerste document! Collega’s in het vervolgonderzoek hebben direct een compleet naslagwerk.',
+                            bad: 'Dit eerste document mist duidelijke feiten of een helder verslag van de inzet voor collega’s.'
+                        },
+                        {
+                            role: 'Hulpofficier van Justitie (en parket)',
+                            pass: ok.onderzoek && ok.feit,
+                            good: 'Voldoende aanwijzingen, strafbaar feit benoemd en correct gehandeld (art. 160 WVW en cautie). Dit Proces-Verbaal mag door naar het Openbaar Ministerie.',
+                            bad: 'Ik houd het Proces-Verbaal tegen! Er is niet toetsbaar of correct is gehandeld en welke wettelijke voorschriften zijn gevolgd.'
+                        },
+                        {
+                            role: 'Officier van Justitie',
+                            pass: ok.feit && ok.belastend && ok.slot,
+                            good: 'Duidelijke strafbare feiten, sterke beschreven bewijzen en goede basis voor mijn argumenten.',
+                            bad: 'Ik mis feitelijke bewijzen zonder eigen oordelen om een sterke vervolgingsbeslissing te nemen.'
+                        },
+                        {
+                            role: 'Advocaat',
+                            pass: ok.ontlastend && ok.onderzoek,
+                            good: 'De ontlastende omstandigheden (verlichting motorrijder, schone ademtest) en gevolgde procedures staan netjes in het Proces-Verbaal.',
+                            bad: 'Hier ga ik flink op wrikken! Ontlastende informatie ontbreekt of de opsporingshandelingen zijn onrechtmatig/onduidelijk.'
+                        },
+                        {
+                            role: 'Rechter-Commissaris, Zittingsgriffier & Zittingsrechter',
+                            pass: score === 5,
+                            good: 'Uitstekend! De Rechter-Commissaris kan dwangmiddelen beoordelen, de Zittingsgriffier kan een objectief conceptvonnis schrijven (belastend & ontlastend) en de Zittingsrechter kan zelfstandig de strafmaat bepalen.',
+                            bad: 'Let op: het Proces-Verbaal bevat nog eigen oordelen of gaten. De Zittingsrechter en Zittingsgriffier mogen alleen conclusies trekken op basis van feiten.'
+                        }
+                    ];
+
+                    document.getElementById('simReviews').innerHTML = reviews.map(r => `
+                        <div class="p-3 rounded-lg border text-sm ${r.pass ? 'bg-green-50 border-green-300 text-green-900' : 'bg-red-50 border-red-300 text-red-900'}">
+                            <div class="font-bold">${r.pass ? '✅' : '❌'} ${r.role}</div>
+                            <div class="text-xs mt-1">${r.pass ? r.good : r.bad}</div>
+                        </div>
+                    `).join('');
+
+                    document.getElementById('simResultBox').classList.remove('hidden');
+
+                    // Zet een concepttekst klaar in het PV-schrijfveld als het nog leeg is
+                    const pvInput = document.getElementById('pvInput');
+                    if (pvInput && !pvInput.value.trim()) {
+                        pvInput.value = `${texts.feit}\n\n${texts.onderzoek}\n\n${texts.belastend}\n\n${texts.ontlastend}\n\n${texts.slot}`;
+                    }
+                };
+
+                window.resetSimulation = function() {
+                    for (const k in simSelections) delete simSelections[k];
+                    simScore = 0;
+                    updateTotalScore();
+                    document.querySelectorAll('.sim-choice').forEach(b => {
+                        b.className = "sim-choice w-full text-left p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs md:text-sm hover:border-blue-900 transition";
+                    });
+                    document.getElementById('simResultBox').classList.add('hidden');
+                };
+
+                // --- RESET DATABASE (MET VEILIGE ELEMENT-CHECKS) ---
                 window.resetDatabase = function() {
                     if (!currentUser.klas) {
                         alert("U moet eerst ingelogd zijn.");
                         return;
                     }
                     
-                    if (confirm('WAARSCHUWING: Dit verwijdert ALLE berichten en whiteboard tekeningen voor eenheid ' + currentUser.klas + '.\nDeze actie kan niet ongedaan worden gemaakt.')) {
-                        if (confirm('Typ "RESET" om te bevestigen dat u ALLES wilt wissen voor eenheid ' + currentUser.klas)) {
-                            const confirmText = prompt('Typ "RESET" om te bevestigen:');
-                            if (confirmText === 'RESET') {
-                                // Toon laad indicator
-                                const resetBtn = document.getElementById('resetBtn');
-                                const originalText = resetBtn.innerHTML;
-                                resetBtn.innerHTML = 'BEZIG...';
-                                resetBtn.disabled = true;
-                                
-                                // Database leegmaken
-                                const updates = {};
-                                updates[`btv_2026/${currentUser.klas}`] = null;  // Verwijder alle berichten
-                                updates[`whiteboards/bord1_${currentUser.klas}`] = { paths: {} };  // Reset whiteboard 1
-                                updates[`whiteboards/bord2_${currentUser.klas}`] = { paths: {} };  // Reset whiteboard 2
-                                
-                                db.ref().update(updates)
-                                    .then(() => {
-                                        alert('Database succesvol gereset voor eenheid ' + currentUser.klas);
-                                        
-                                        // Wis ook de canvassen lokaal
-                                        const canvas1 = document.getElementById('c1');
-                                        const canvas2 = document.getElementById('c2');
-                                        if (canvas1) {
-                                            const ctx1 = canvas1.getContext('2d');
-                                            ctx1.clearRect(0, 0, canvas1.width, canvas1.height);
-                                        }
-                                        if (canvas2) {
-                                            const ctx2 = canvas2.getContext('2d');
-                                            ctx2.clearRect(0, 0, canvas2.width, canvas2.height);
-                                        }
-                                        
-                                        // Wis tekstvelden
-                                        document.getElementById('t1').value = '';
-                                        document.getElementById('t2').value = '';
-                                        document.getElementById('pvInput').value = '';
-                                        document.getElementById('zinInput').value = '';
-                                        
-                                        // Reset grammatica bolletjes
-                                        for (let i = 1; i <= 15; i++) {
-                                            const dot = document.getElementById(`dot-${i}`);
-                                            if (dot) {
-                                                dot.className = "w-3 h-3 rounded-full bg-slate-300";
-                                            }
-                                        }
-                                        document.getElementById('liveScore').innerText = '0';
-                                        
-                                        // Reset knop
-                                        resetBtn.innerHTML = originalText;
-                                        resetBtn.disabled = false;
-                                    })
-                                    .catch((error) => {
-                                        console.error("Reset fout:", error);
-                                        alert('Fout bij resetten: ' + error.message);
-                                        resetBtn.innerHTML = originalText;
-                                        resetBtn.disabled = false;
-                                    });
-                            } else {
-                                alert('Reset geannuleerd: bevestigingstekst komt niet overeen.');
-                            }
+                    if (confirm('WAARSCHUWING: Dit verwijdert ALLE berichten voor eenheid ' + currentUser.klas + '.\nDeze actie kan niet ongedaan worden gemaakt.')) {
+                        const confirmText = prompt('Typ "RESET" om te bevestigen dat u alles wilt wissen voor eenheid ' + currentUser.klas + ':');
+                        if (confirmText === 'RESET') {
+                            const resetBtn = document.getElementById('resetBtn');
+                            const originalText = resetBtn.innerHTML;
+                            resetBtn.innerHTML = 'BEZIG...';
+                            resetBtn.disabled = true;
+                            
+                            const updates = {};
+                            updates[`btv_2026/${currentUser.klas}`] = null;
+                            
+                            db.ref().update(updates)
+                                .then(() => {
+                                    alert('Database succesvol gereset voor eenheid ' + currentUser.klas);
+                                    const pvInput = document.getElementById('pvInput');
+                                    if (pvInput) pvInput.value = '';
+                                    document.querySelectorAll('#feedbackChecklist input:checked').forEach(cb => cb.checked = false);
+                                    resetBtn.innerHTML = originalText;
+                                    resetBtn.disabled = false;
+                                })
+                                .catch((error) => {
+                                    console.error("Reset fout:", error);
+                                    alert('Fout bij resetten: ' + error.message);
+                                    resetBtn.innerHTML = originalText;
+                                    resetBtn.disabled = false;
+                                });
+                        } else {
+                            alert('Reset geannuleerd: bevestigingstekst komt niet overeen.');
                         }
                     }
                 };
 
-                // --- WHITEBOARD FUNCTIES ---
-                function setupWhiteboard(canvasId, docId) {
-                    const canvas = document.getElementById(canvasId);
-                    if (!canvas) return;
-                    
-                    const ctx = canvas.getContext('2d');
-                    let drawing = false;
-                    let currentPath = [];
-                    
-                    // Canvas grootte
-                    function resizeCanvas() {
-                        const container = canvas.parentElement;
-                        if (container) {
-                            const containerWidth = container.clientWidth - 40;
-                            canvas.width = Math.min(containerWidth, 600);
-                            canvas.height = 200;
-                        }
-                    }
-                    
-                    resizeCanvas();
-                    window.addEventListener('resize', resizeCanvas);
-
-                    // Teken functie
-                    function drawPaths(paths) {
-                        ctx.clearRect(0, 0, canvas.width, canvas.height);
-                        if (!paths || paths.length === 0) return;
-                        
-                        ctx.lineWidth = 3;
-                        ctx.strokeStyle = '#002d5e';
-                        ctx.lineCap = 'round';
-                        ctx.lineJoin = 'round';
-                        
-                        paths.forEach(path => {
-                            if (!path || path.length < 2) return;
-                            
-                            ctx.beginPath();
-                            ctx.moveTo(path[0].x, path[0].y);
-                            
-                            for (let i = 1; i < path.length; i++) {
-                                if (path[i] && typeof path[i].x === 'number') {
-                                    ctx.lineTo(path[i].x, path[i].y);
-                                }
-                            }
-                            ctx.stroke();
-                        });
-                    }
-
-                    // Live updates
-                    const whiteboardRef = db.ref(`whiteboards/${docId}`);
-                    whiteboardRef.on('value', (snapshot) => {
-                        const data = snapshot.val();
-                        let paths = [];
-                        
-                        if (data && data.paths) {
-                            paths = Object.values(data.paths).map(p => {
-                                if (Array.isArray(p)) return p;
-                                if (p && typeof p === 'object') return Object.values(p);
-                                return [];
-                            }).filter(p => p.length > 0);
-                        }
-                        drawPaths(paths);
-                    });
-
-                    // Coördinaten
-                    function getCoordinates(e) {
-                        const rect = canvas.getBoundingClientRect();
-                        const scaleX = canvas.width / rect.width;
-                        const scaleY = canvas.height / rect.height;
-                        
-                        let clientX, clientY;
-                        if (e.touches) {
-                            clientX = e.touches[0].clientX;
-                            clientY = e.touches[0].clientY;
-                            e.preventDefault();
-                        } else {
-                            clientX = e.clientX;
-                            clientY = e.clientY;
-                        }
-                        
-                        return {
-                            x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
-                            y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY))
-                        };
-                    }
-
-                    // Events
-                    canvas.addEventListener('mousedown', (e) => { e.preventDefault(); drawing = true; currentPath = [getCoordinates(e)]; });
-                    canvas.addEventListener('mousemove', (e) => { if (!drawing) return; e.preventDefault(); currentPath.push(getCoordinates(e)); if (currentPath.length >= 2) { ctx.beginPath(); ctx.strokeStyle = '#002d5e'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.moveTo(currentPath[currentPath.length-2].x, currentPath[currentPath.length-2].y); ctx.lineTo(currentPath[currentPath.length-1].x, currentPath[currentPath.length-1].y); ctx.stroke(); } });
-                    canvas.addEventListener('mouseup', () => { if (!drawing || currentPath.length < 3) { drawing = false; return; } drawing = false; db.ref(`whiteboards/${docId}/paths`).push(currentPath); });
-                    canvas.addEventListener('mouseleave', () => { drawing = false; });
-                    
-                    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); drawing = true; currentPath = [getCoordinates(e)]; }, { passive: false });
-                    canvas.addEventListener('touchmove', (e) => { if (!drawing) return; e.preventDefault(); currentPath.push(getCoordinates(e)); if (currentPath.length >= 2) { ctx.beginPath(); ctx.strokeStyle = '#002d5e'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.moveTo(currentPath[currentPath.length-2].x, currentPath[currentPath.length-2].y); ctx.lineTo(currentPath[currentPath.length-1].x, currentPath[currentPath.length-1].y); ctx.stroke(); } }, { passive: false });
-                    canvas.addEventListener('touchend', () => { if (!drawing || currentPath.length < 3) { drawing = false; return; } drawing = false; db.ref(`whiteboards/${docId}/paths`).push(currentPath); });
-                    canvas.addEventListener('touchcancel', () => { drawing = false; });
-
-                    // Clear functie
-                    window[`clear_${canvasId}`] = function() {
-                        if (confirm('Weet u zeker dat u het whiteboard wilt wissen?')) {
-                            db.ref(`whiteboards/${docId}`).set({ paths: {} });
-                        }
-                    };
-                }
-
-                // --- DASHBOARD FUNCTIES ---
+                // --- LOGIN & LIVE FEED (BEHOUDEN) ---
                 window.startLes = function() {
                     const naam = document.getElementById('uNaam').value.trim();
                     const klas = document.getElementById('uKlas').value;
                     
                     if (!naam || !klas) {
-                        alert("Vul uw naam en eenheid in.");
+                        alert("Vul uw voornaam en eenheid in.");
                         return;
                     }
                     
@@ -222,12 +623,7 @@
                     document.getElementById('loginOverlay').style.display = 'none';
                     document.getElementById('mainContent').classList.remove('hidden');
                     document.getElementById('displayKlas').innerText = klas;
-                    
-                    // Whiteboards starten
-                    setTimeout(() => {
-                        setupWhiteboard('c1', `bord1_${klas}`);
-                        setupWhiteboard('c2', `bord2_${klas}`);
-                    }, 100);
+                    document.getElementById('displayNaam').innerText = naam;
                     
                     // LIVE FEED - Real-time updates
                     const feedRef = db.ref(`btv_2026/${klas}`);
@@ -239,7 +635,6 @@
                         let html = '<div class="space-y-4">';
                         
                         if (data) {
-                            // Converteer object naar array en sorteer op tijd (nieuwste eerst)
                             const items = Object.entries(data)
                                 .map(([id, item]) => ({ id, ...item }))
                                 .sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -249,24 +644,23 @@
                             } else {
                                 items.forEach(item => {
                                     const datum = item.ts ? new Date(item.ts).toLocaleString('nl-NL') : 'Onbekende tijd';
-                                    
                                     html += `
-                                        <div class="bg-white p-4 rounded-lg border border-slate-200" data-id="${item.id}">
-                                            <div class="flex justify-between items-start mb-2">
+                                        <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm" data-id="${escapeHtml(item.id)}">
+                                            <div class="flex justify-between items-start mb-2 gap-2">
                                                 <div>
-                                                    <span class="font-bold text-blue-900">${item.naam || 'Onbekend'}</span>
-                                                    <span class="text-xs text-slate-400 ml-2">${datum}</span>
+                                                    <span class="font-bold text-blue-900">${escapeHtml(item.naam || 'Onbekend')}</span>
+                                                    <span class="text-xs text-slate-400 ml-2">${escapeHtml(datum)}</span>
                                                 </div>
-                                                <span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded font-medium">${item.type || 'Bericht'}</span>
+                                                <span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded font-medium shrink-0">${escapeHtml(item.type || 'Bericht')}</span>
                                             </div>
-                                            <p class="text-slate-700 mb-2">"${item.txt || ''}"</p>
+                                            <p class="text-slate-700 mb-2 whitespace-pre-line text-sm">${escapeHtml(item.txt || '')}</p>
                                             ${item.feedback ? 
-                                                `<div class="mt-2 text-sm bg-slate-50 p-2 rounded border-l-2 border-blue-600">
-                                                    <span class="font-medium">Feedback:</span> ${item.feedback}
+                                                `<div class="mt-2 text-xs md:text-sm bg-slate-50 p-2.5 rounded border-l-4 border-blue-600">
+                                                    <span class="font-bold text-blue-900">Checklist / Feedback:</span> ${escapeHtml(item.feedback)}
                                                 </div>` : 
                                                 ''
                                             }
-                                            <button onclick="geefFeedback('${item.id}', '${klas}')" class="mt-2 text-xs bg-yellow-500 text-white px-2 py-1 rounded hover:bg-yellow-600 transition">
+                                            <button onclick="geefFeedback('${item.id}', '${klas}')" class="mt-2 text-xs bg-yellow-500 text-slate-900 font-bold px-2.5 py-1 rounded hover:bg-yellow-400 transition">
                                                 Geef feedback
                                             </button>
                                         </div>`;
@@ -282,7 +676,7 @@
                 };
 
                 window.geefFeedback = function(itemId, klas) {
-                    const feedback = prompt("Geef feedback op dit bericht:");
+                    const feedback = prompt("Geef keten-feedback op dit Proces-Verbaal / bericht:");
                     if (feedback && feedback.trim()) {
                         db.ref(`btv_2026/${klas}/${itemId}`).update({
                             feedback: feedback.trim()
@@ -302,7 +696,7 @@
                     }
                     
                     let feedback = "";
-                    if (type === 'PV Bevindingen') {
+                    if (type === 'Proces-Verbaal van Bevindingen') {
                         const checkboxes = document.querySelectorAll('#feedbackChecklist input:checked');
                         feedback = Array.from(checkboxes).map(c => c.value).join(", ");
                     }
@@ -315,39 +709,17 @@
                         ts: Date.now()
                     }).then(() => {
                         document.getElementById(elementId).value = "";
-                        if (type === 'PV Bevindingen') {
+                        if (type === 'Proces-Verbaal van Bevindingen') {
                             document.querySelectorAll('#feedbackChecklist input:checked').forEach(cb => cb.checked = false);
                         }
-                        alert("Verzonden naar de livefeed!");
+                        alert("Verzonden naar de Live Eenheidsfeed!");
                     });
                 };
 
-                // Grammatica controle
-                window.checkZinnen = function() {
-                    const criteria = [
-                        ["ik legde", "zijligging"], ["ik zette", "kruising", "af"], ["ik riep", "ambulance"],
-                        ["ik sprak", "slachtoffer", "aan"], ["ik hield", "verkeer", "afstand"], ["ik plaatste", "motorfiets"],
-                        ["ik bekeek", "letsel"], ["ik verwijderde", "helm", "niet"], ["ik zette", "getuigen", "apart"],
-                        ["ik noteerde", "rugklachten"], ["ik controleerde", "bewustzijn"], ["ik markeerde", "vloeistoffen"],
-                        ["ik vroeg", "gegevens", "op"], ["ik maakte", "route", "vrij"], ["ik stelde", "pv", "op"]
-                    ];
-
-                    const input = document.getElementById('zinInput').value.toLowerCase();
-                    let score = 0;
-                    
-                    criteria.forEach((woorden, i) => {
-                        const correct = woorden.every(w => input.includes(w));
-                        const dot = document.getElementById(`dot-${i+1}`);
-                        if (dot) {
-                            dot.className = correct ? 
-                                "w-3 h-3 rounded-full bg-green-500" : 
-                                "w-3 h-3 rounded-full bg-slate-300";
-                        }
-                        if (correct) score++;
-                    });
-                    
-                    document.getElementById('liveScore').innerText = score;
-                };
+                // Initialiseer componenten
+                initKeten();
+                renderQuestion();
+                initSimulation();
 
             } catch (error) {
                 console.error("Fout:", error);
@@ -356,12 +728,13 @@
         });
     </script>
 </head>
-<body class="bg-slate-50 pb-20">
+<body class="bg-slate-50 pb-20 text-slate-800">
 
     <!-- LOGIN OVERLAY -->
     <div id="loginOverlay" class="fixed inset-0 bg-[#002d5e] z-50 flex items-center justify-center p-6">
         <div class="bg-white p-8 rounded-2xl max-w-sm w-full shadow-2xl border-t-4 border-yellow-500">
-            <h2 class="text-2xl font-bold mb-6 text-blue-900">BTV Zaandam 2026</h2>
+            <h2 class="text-2xl font-bold mb-1 text-blue-900">BTV Zaandam 2026</h2>
+            <p class="text-xs text-slate-500 mb-6">Module: Proces-Verbaal van Bevindingen & Rechtsketen</p>
             <input type="text" id="uNaam" placeholder="Uw voornaam" class="w-full border p-3 rounded mb-4">
             <select id="uKlas" class="w-full border p-3 rounded mb-6">
                 <option value="">-- Kies uw eenheid --</option>
@@ -379,15 +752,18 @@
     </div>
 
     <!-- HOOFD DASHBOARD -->
-    <div id="mainContent" class="hidden max-w-5xl mx-auto p-4 space-y-8">
+    <div id="mainContent" class="hidden max-w-5xl mx-auto p-4 space-y-6">
         
         <!-- HEADER -->
-        <header class="bg-[#002d5e] text-white p-4 rounded-lg flex justify-between items-center">
+        <header class="bg-[#002d5e] text-white p-4 rounded-lg flex flex-wrap justify-between items-center gap-3 shadow">
             <div>
-                <div class="text-xs text-yellow-400">Eenheid:</div>
-                <div class="font-bold text-xl"><span id="displayKlas"></span></div>
+                <div class="text-xs text-yellow-400">Eenheid: <span id="displayKlas" class="font-bold"></span> • Verbalisant: <span id="displayNaam" class="font-bold"></span></div>
+                <div class="font-bold text-lg md:text-xl">Proces-Verbaal van Bevindingen</div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <span id="totalScoreBadge" class="bg-yellow-500 text-slate-900 text-xs font-bold px-3 py-1.5 rounded-full">
+                    Score: 0 / 15
+                </span>
                 <button id="resetBtn" onclick="resetDatabase()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">
                     RESET DATABASE
                 </button>
@@ -398,189 +774,266 @@
             </div>
         </header>
 
-        <!-- MELDING OPERATIONEEL CENTRUM -->
-        <section class="bg-red-700 text-white p-6 rounded-lg">
-            <h2 class="font-bold text-sm mb-3 text-yellow-400">MELDING OPERATIONEEL CENTRUM</h2>
-            <div class="bg-red-800 p-4 rounded italic">
-                “Wilt u gaan naar kruising Vincent van Goghweg met de Westzijde in Zaandam. Hier is een motorrijder gevallen. 
-                Het slachtoffer is aanspreekbaar en heeft mogelijk letsel. De ambulance is onderweg en u heeft toestemming.”
-            </div>
-            <div class="mt-2 text-xs opacity-75">Zaandam, 10 maart 2026 - 14:23 uur</div>
-        </section>
-
-        <!-- WHITEBOARDEN -->
-        <div class="grid md:grid-cols-2 gap-6">
-            <!-- Deel 2a: Redenen van Wetenschap -->
-            <div class="bg-white p-4 rounded-lg border">
-                <div class="flex justify-between items-center mb-3">
-                    <div>
-                        <h3 class="font-bold text-sm text-blue-900">Redenen van Wetenschap</h3>
-                    </div>
-                    <button onclick="clear_c1()" class="text-xs text-red-600 border px-2 py-1 rounded hover:bg-red-50 transition">
-                        Wis bord
-                    </button>
-                </div>
-                <canvas id="c1" class="w-full bg-slate-50 border rounded mb-3 cursor-crosshair touch-none" style="height: 200px; touch-action: none;"></canvas>
-                <textarea id="t1" class="w-full border p-3 rounded text-sm h-20" placeholder="Toelichting bij uw redenen..."></textarea>
-                <button onclick="sendData('Wetenschap', 't1')" class="w-full bg-[#002d5e] text-white py-2 mt-2 rounded font-bold text-sm hover:bg-blue-900 transition">
-                    Deel met de eenheid
-                </button>
-            </div>
-
-            <!-- Deel 2b: Situatieschets -->
-            <div class="bg-white p-4 rounded-lg border">
-                <div class="flex justify-between items-center mb-3">
-                    <div>
-                        <h3 class="font-bold text-sm text-blue-900">Situatieschets</h3>
-                    </div>
-                    <button onclick="clear_c2()" class="text-xs text-red-600 border px-2 py-1 rounded hover:bg-red-50 transition">
-                        Wis bord
-                    </button>
-                </div>
-                <canvas id="c2" class="w-full bg-slate-50 border rounded mb-3 cursor-crosshair touch-none" style="height: 200px; touch-action: none;"></canvas>
-                <textarea id="t2" class="w-full border p-3 rounded text-sm h-20" placeholder="Toelichting bij uw schets..."></textarea>
-                <button onclick="sendData('Schets', 't2')" class="w-full bg-[#002d5e] text-white py-2 mt-2 rounded font-bold text-sm hover:bg-blue-900 transition">
-                    Deel met de eenheid
-                </button>
-            </div>
-        </div>
-
-        <!-- GRAMMATICA OEFENING -->
-        <section class="bg-white p-6 rounded-lg border">
-            <div class="flex justify-between items-center mb-4">
-                <div>
-                    <h2 class="font-bold text-blue-900">Actieve Verleden Tijd</h2>
-                    <p class="text-xs text-slate-500">Zet de zinnen om naar de ik-vorm</p>
-                </div>
-                <div class="bg-green-600 text-white px-4 py-1 rounded-full font-bold text-sm">
-                    Score: <span id="liveScore">0</span>/15
-                </div>
-            </div>
-            
-            <div class="grid lg:grid-cols-2 gap-6">
-                <!-- Lijst met zinnen -->
-                <div class="space-y-1 h-[400px] overflow-y-auto bg-slate-50 p-3 rounded border">
-                    <script>
-                        const zinnen = [
-                            "De motorrijder is door mij in stabiele zijligging gelegd.",
-                            "De kruising is door mij direct afgezet.",
-                            "De ambulance is door mij via het OC opgeroepen.",
-                            "Het slachtoffer is door mij voorzichtig aangesproken.",
-                            "Het verkeer is door mij op afstand gehouden.",
-                            "De motorfiets is door mij op de stoep geplaatst.",
-                            "Het letsel is door mij nauwkeurig bekeken.",
-                            "De helm is door mij niet verwijderd.",
-                            "De getuigen zijn door mij apart gezet.",
-                            "De rugklachten zijn door mij genoteerd.",
-                            "Het bewustzijn is door mij gecontroleerd.",
-                            "De vloeistoffen op de weg zijn door mij gemarkeerd.",
-                            "De persoonsgegevens zijn door mij opgevraagd.",
-                            "De route is door mij vrijgemaakt.",
-                            "Het PV is door mij direct opgesteld."
-                        ];
-                        for (let i = 0; i < zinnen.length; i++) {
-                            document.write(`
-                                <div class="flex items-center gap-3 bg-white p-2 rounded border text-sm">
-                                    <span id="dot-${i+1}" class="w-3 h-3 rounded-full bg-slate-300 shrink-0"></span>
-                                    <span>${i+1}. ${zinnen[i]}</span>
-                                </div>
-                            `);
-                        }
-                    </script>
-                </div>
-                <!-- Invoerveld -->
-                <div>
-                    <textarea id="zinInput" oninput="checkZinnen()" class="w-full border p-4 rounded text-sm h-[400px]" placeholder="Voorbeeld:&#10;Ik legde de motorrijder in stabiele zijligging.&#10;Ik zette de kruising af.&#10;Ik riep de ambulance via het OC."></textarea>
-                </div>
-            </div>
-        </section>
-
-        <!-- SITUATIE FOTO'S -->
-        <section class="bg-white p-6 rounded-lg border">
-            <h2 class="font-bold text-blue-900 mb-4">Situatie Ter Plaatse</h2>
-            
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="text-center">
-                    <div class="bg-slate-100 p-2 rounded border h-40 flex items-center justify-center">
-                        <img src="bord50.png" 
-                             alt="Snelheidsbord 50 km/h" 
-                             class="max-w-full max-h-36 object-contain"
-                             onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\' viewBox=\'0 0 100 100\'%3E%3Ccircle cx=\'50\' cy=\'50\' r=\'45\' fill=\'%23ffffff\' stroke=\'%23ff0000\' stroke-width=\'8\'/%3E%3Ctext x=\'50\' y=\'70\' font-size=\'40\' text-anchor=\'middle\' fill=\'%23ff0000\' font-weight=\'bold\'%3E50%3C/text%3E%3C/svg%3E'">
-                    </div>
-                    <span class="text-xs text-slate-500">Snelheidslimiet</span>
-                </div>
-                
-                <div class="text-center">
-                    <div class="bg-slate-100 p-2 rounded border h-40 flex items-center justify-center">
-                        <img src="kruispuntgooglemaps.png" 
-                             alt="Google Maps kruispunt" 
-                             class="max-w-full max-h-36 object-contain"
-                             onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'300\' viewBox=\'0 0 400 300\'%3E%3Crect width=\'400\' height=\'300\' fill=\'%23e5f2ff\'/%3E%3Ctext x=\'200\' y=\'100\' font-size=\'20\' text-anchor=\'middle\' fill=\'%23002d5e\'%3EGoogle Maps%3C/text%3E%3Ctext x=\'200\' y=\'140\' font-size=\'16\' text-anchor=\'middle\' fill=\'%23002d5e\'%3EWestzijde%3C/text%3E%3Ctext x=\'200\' y=\'170\' font-size=\'16\' text-anchor=\'middle\' fill=\'%23002d5e\'%3EZaandam%3C/text%3E%3C/svg%3E'">
-                    </div>
-                    <span class="text-xs text-slate-500">Locatie</span>
-                </div>
-                
-                <div class="text-center">
-                    <div class="bg-slate-100 p-2 rounded border h-40 flex items-center justify-center">
-                        <img src="overzichtkruispunt.png" 
-                             alt="Overzicht kruispunt" 
-                             class="max-w-full max-h-36 object-contain"
-                             onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'300\' viewBox=\'0 0 400 300\'%3E%3Crect width=\'400\' height=\'300\' fill=\'%23fff3e0\'/%3E%3Cline x1=\'0\' y1=\'150\' x2=\'400\' y2=\'150\' stroke=\'%23333\' stroke-width=\'3\'/%3E%3Cline x1=\'200\' y1=\'0\' x2=\'200\' y2=\'300\' stroke=\'%23333\' stroke-width=\'3\'/%3E%3Ccircle cx=\'200\' cy=\'150\' r=\'20\' fill=\'%23ff0000\'/%3E%3C/svg%3E'">
-                    </div>
-                    <span class="text-xs text-slate-500">Overzicht</span>
-                </div>
-            </div>
-            
-            <div class="mt-4 bg-blue-50 p-3 rounded text-sm text-blue-800">
-                Kruising Vincent van Goghweg / Westzijde, Zaandam. Motorrijder gevallen op de rijbaan.
-            </div>
-        </section>
-
-        <!-- PV VAN BEVINDINGEN -->
-        <section class="bg-slate-900 p-6 rounded-lg text-white">
-            <h2 class="font-bold text-yellow-500 mb-4">PV van Bevindingen</h2>
-            
-            <!-- Checklist -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4" id="feedbackChecklist">
-                <label class="flex items-center gap-2 bg-white/5 p-2 rounded">
-                    <input type="checkbox" value="Positie Dienstvoertuig" class="accent-yellow-500">
-                    <span class="text-sm">Positie dienstvoertuig?</span>
-                </label>
-                <label class="flex items-center gap-2 bg-white/5 p-2 rounded">
-                    <input type="checkbox" value="Veiligheidsmaatregelen" class="accent-yellow-500">
-                    <span class="text-sm">Veiligheidsmaatregelen?</span>
-                </label>
-                <label class="flex items-center gap-2 bg-white/5 p-2 rounded">
-                    <input type="checkbox" value="METHANE" class="accent-yellow-500">
-                    <span class="text-sm">METHANE Terugmelding?</span>
-                </label>
-                <label class="flex items-center gap-2 bg-white/5 p-2 rounded">
-                    <input type="checkbox" value="Strafbaar feit" class="accent-yellow-500">
-                    <span class="text-sm">Strafbaar feit?</span>
-                </label>
-                <label class="flex items-center gap-2 bg-white/5 p-2 rounded">
-                    <input type="checkbox" value="Getuigen" class="accent-yellow-500">
-                    <span class="text-sm">Getuigen gehoord?</span>
-                </label>
-                <label class="flex items-center gap-2 bg-white/5 p-2 rounded">
-                    <input type="checkbox" value="Letsel" class="accent-yellow-500">
-                    <span class="text-sm">Letsel geconstateerd?</span>
-                </label>
-            </div>
-            
-            <!-- PV Invoer -->
-            <textarea id="pvInput" class="w-full bg-white/10 border border-white/20 p-4 rounded text-white h-40" placeholder="Stel hier uw PV op..."></textarea>
-            
-            <!-- Verstuur knop -->
-            <button onclick="sendData('PV Bevindingen', 'pvInput')" class="w-full bg-yellow-500 text-slate-900 py-3 mt-4 rounded font-bold hover:bg-yellow-400 transition">
-                Verstuur naar Livefeed
+        <!-- DIDACTISCHE STAPPENBALK -->
+        <nav class="flex overflow-x-auto gap-2 pb-1">
+            <button onclick="goToScreen(1)" class="step-tab flex-1 min-w-[155px] text-left p-3 rounded-lg border-2 border-[#002d5e] bg-[#002d5e] text-white transition shadow-sm">
+                <div class="text-xs opacity-75">Stap 1 • Aanbod</div>
+                <div class="font-bold text-sm">Kern & Schrijfregels</div>
             </button>
+            <button onclick="goToScreen(2)" class="step-tab flex-1 min-w-[155px] text-left p-3 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-900 transition">
+                <div class="text-xs opacity-75">Stap 2 • Aanbod</div>
+                <div class="font-bold text-sm">De Keten (Lezers)</div>
+            </button>
+            <button onclick="goToScreen(3)" class="step-tab flex-1 min-w-[155px] text-left p-3 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-900 transition">
+                <div class="text-xs opacity-75">Stap 3 • Check</div>
+                <div class="font-bold text-sm">Het Keten-Spel</div>
+            </button>
+            <button onclick="goToScreen(4)" class="step-tab flex-1 min-w-[155px] text-left p-3 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-900 transition">
+                <div class="text-xs opacity-75">Stap 4 • Toepassen</div>
+                <div class="font-bold text-sm">Simulatie & Livefeed</div>
+            </button>
+        </nav>
+
+        <!-- ==================== SCHERM 1: AANBOD (KERN & SCHRIJFREGELS) ==================== -->
+        <section id="screen-1" class="les-screen space-y-6">
+            <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm">
+                <span class="inline-block bg-blue-100 text-blue-900 text-xs font-bold px-2.5 py-1 rounded mb-2">AANBIEDEN • DEEL 1</span>
+                <h2 class="text-2xl font-bold text-[#002d5e] mb-2">Wat staat er in een Proces-Verbaal van Bevindingen?</h2>
+                <p class="text-sm text-slate-600 mb-6">
+                    Het Proces-Verbaal draait om <strong>waarheidsvinding</strong> en de <strong>rechtsgang</strong>. Het dient als naslagwerk bij vervolgonderzoek en is onmisbaar bij onderzoek waarbij meerdere collega’s betrokken zijn.
+                </p>
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Juridisch -->
+                    <div class="bg-slate-50 p-5 rounded-lg border border-slate-200 border-t-4 border-t-[#002d5e]">
+                        <h3 class="font-bold text-lg text-[#002d5e] mb-3">1. Proces-Verbaal van Bevindingen: Juridisch</h3>
+                        <ul class="space-y-2 text-sm text-slate-700">
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Bewijsmiddel:</strong> Het document zelf geldt als wettig bewijsmiddel.</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Welk strafbaar feit:</strong> Welk feit (of feiten) is er gepleegd?</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Welke gevolgen van het feit:</strong> Letsel, schade of maatschappelijke impact.</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Belastende feiten en omstandigheden:</strong> Feiten die wijzen op schuld/betrokkenheid.</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Ontlastende feiten en omstandigheden:</strong> Feiten die juist in het voordeel van de verdachte spreken.</span></li>
+                        </ul>
+                    </div>
+
+                    <!-- Onderzoeksverslag -->
+                    <div class="bg-slate-50 p-5 rounded-lg border border-slate-200 border-t-4 border-t-yellow-500">
+                        <h3 class="font-bold text-lg text-[#002d5e] mb-3">2. Onderzoeksverslag</h3>
+                        <ul class="space-y-2 text-sm text-slate-700">
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Hoe heb je gehandeld:</strong> Chronologische en feitelijke beschrijving van jouw optreden.</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Hoe heb je jouw bevoegdheden ingezet:</strong> Op grond waarvan en op welke manier?</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Welke procedure heb je gevolgd:</strong> Stappen ter plaatse en afhandeling.</span></li>
+                            <li class="flex gap-2"><span class="text-yellow-600 font-bold">→</span> <span><strong>Wettelijke voorschriften bij opsporingshandelingen uitgevoerd:</strong> Bijvoorbeeld cautie, legitimatievordering of rechtsbijstand.</span></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doelgericht schrijven -->
+            <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm">
+                <h3 class="text-xl font-bold text-[#002d5e] mb-2">Doelgericht schrijven: Maak conclusies trekken mogelijk</h3>
+                <p class="text-sm text-slate-600 mb-4">
+                    <strong>Zelf niet oordelen, maar maak conclusies trekken mogelijk!</strong> Beschrijf alleen feiten, zodat anderen een conclusie kunnen trekken over:
+                </p>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5 text-sm font-semibold text-[#002d5e]">
+                    <div class="bg-blue-50 p-3 rounded border border-blue-200 text-center">Correct verlopen opsporing</div>
+                    <div class="bg-blue-50 p-3 rounded border border-blue-200 text-center">De verdachte</div>
+                    <div class="bg-blue-50 p-3 rounded border border-blue-200 text-center">Strafbare feiten</div>
+                    <div class="bg-blue-50 p-3 rounded border border-blue-200 text-center">Correcte strafmaat</div>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                    <div class="text-xs font-bold uppercase text-slate-500 mb-2">Klik en vergelijk:</div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="btnExBad" onclick="showExample('bad')" class="px-4 py-2 rounded-lg text-sm font-bold bg-red-600 text-white transition">❌ Zelf oordelen (Fout)</button>
+                        <button id="btnExGood" onclick="showExample('good')" class="px-4 py-2 rounded-lg text-sm font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">✅ Feiten beschrijven (Goed)</button>
+                    </div>
+                    <div id="exampleBox" class="mt-3 p-4 rounded-lg border-l-4 border-red-600 bg-red-50 text-red-900 text-sm">
+                        <p class="font-medium">"De automobilist reed roekeloos als een gek over de Westzijde en heeft overduidelijk schuld aan het veroorzaken van zwaar letsel."</p>
+                        <p class="mt-2 text-xs text-red-700"><strong>Waarom fout?</strong> 'Roekeloos als een gek' en 'overduidelijk schuld' zijn eigen oordelen. Je neemt de taak van de Officier van Justitie en de Zittingsrechter over.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="goToScreen(2)" class="bg-[#002d5e] text-white px-6 py-3 rounded-lg font-bold text-sm hover:bg-blue-900 transition">
+                    Volgende: De Proces-Verbaal-keten →
+                </button>
+            </div>
         </section>
 
-        <!-- LIVE FEED -->
-        <section class="border-t pt-6">
-            <h2 class="font-bold text-xl text-blue-900 mb-4">Live Eenheidsfeed</h2>
-            <div id="liveFeed" class="min-h-[200px] bg-white rounded-lg p-4 border"></div>
+        <!-- ==================== SCHERM 2: AANBOD (DE KETEN) ==================== -->
+        <section id="screen-2" class="les-screen hidden space-y-6">
+            <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm">
+                <span class="inline-block bg-blue-100 text-blue-900 text-xs font-bold px-2.5 py-1 rounded mb-2">AANBIEDEN • DEEL 2</span>
+                <h2 class="text-2xl font-bold text-[#002d5e] mb-2">De Proces-Verbaal-keten: Alle lezers op een rij</h2>
+                <p class="text-sm text-slate-600 mb-6">
+                    Het Proces-Verbaal van Bevindingen is het <strong>eerste document</strong> voor onderstaande functies. Klik elke schakel in de keten aan om te zien waar hij of zij specifiek op let.
+                </p>
+
+                <div class="grid md:grid-cols-12 gap-6">
+                    <div id="ketenList" class="md:col-span-5 space-y-2"></div>
+                    <div id="ketenDetail" class="md:col-span-7 bg-slate-50 border border-slate-200 rounded-xl p-5"></div>
+                </div>
+            </div>
+
+            <div class="flex justify-between">
+                <button onclick="goToScreen(1)" class="bg-white border border-slate-300 text-slate-700 px-5 py-3 rounded-lg font-bold text-sm hover:bg-slate-100 transition">
+                    ← Terug
+                </button>
+                <button onclick="goToScreen(3)" class="bg-yellow-500 text-slate-900 px-6 py-3 rounded-lg font-bold text-sm hover:bg-yellow-400 transition">
+                    Check je kennis: Start het Spel →
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== SCHERM 3: CHECK (HET SPEL) ==================== -->
+        <section id="screen-3" class="les-screen hidden space-y-6">
+            <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4 pb-4 border-b">
+                    <div>
+                        <span class="inline-block bg-yellow-100 text-yellow-900 text-xs font-bold px-2.5 py-1 rounded mb-1">CHECK • HET SPEL</span>
+                        <h2 class="text-2xl font-bold text-[#002d5e]">De Keten- & Feiten-Challenge</h2>
+                    </div>
+                    <div class="text-right">
+                        <div id="gameProgress" class="font-bold text-sm text-[#002d5e]">Vraag 1 van 10</div>
+                        <div id="gameScoreText" class="text-xs font-bold text-green-700">Spelscore: 0 / 10</div>
+                    </div>
+                </div>
+
+                <div id="gameArea"></div>
+            </div>
+
+            <div class="flex justify-between">
+                <button onclick="goToScreen(2)" class="bg-white border border-slate-300 text-slate-700 px-5 py-3 rounded-lg font-bold text-sm hover:bg-slate-100 transition">
+                    ← Terug naar de Keten
+                </button>
+                <button onclick="goToScreen(4)" class="bg-[#002d5e] text-white px-6 py-3 rounded-lg font-bold text-sm hover:bg-blue-900 transition">
+                    Naar Stap 4: Simulatie & Livefeed →
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== SCHERM 4: TOEPASSEN (SIMULATIE & LIVEFEED) ==================== -->
+        <section id="screen-4" class="les-screen hidden space-y-8">
+            
+            <!-- MELDING OPERATIONEEL CENTRUM (ZAANDAM CASUS) -->
+            <section class="bg-red-700 text-white p-6 rounded-lg shadow-sm">
+                <h2 class="font-bold text-sm mb-3 text-yellow-400">MELDING OPERATIONEEL CENTRUM (SIMULATIE)</h2>
+                <div class="bg-red-800 p-4 rounded italic text-sm md:text-base">
+                    “Wilt u gaan naar kruising Vincent van Goghweg met de Westzijde in Zaandam. Hier is een motorrijder aangereden en gevallen. 
+                    Het slachtoffer is aanspreekbaar en heeft letsel aan rug en schouder. De ambulance is onderweg.”
+                </div>
+                <div class="mt-2 text-xs opacity-75">Zaandam, 10 maart 2026 - 14:23 uur</div>
+            </section>
+
+            <!-- SITUATIE TER PLAATSE (BEHOUDEN AFBEELDINGEN) -->
+            <section class="bg-white p-6 rounded-lg border border-slate-200">
+                <h3 class="font-bold text-blue-900 mb-4">Situatie & Waarnemingen Ter Plaatse</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="text-center">
+                        <div class="bg-slate-100 p-2 rounded border h-40 flex items-center justify-center">
+                            <img src="bord50.png" alt="Snelheidsbord 50 km/h" class="max-w-full max-h-36 object-contain"
+                                 onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\' viewBox=\'0 0 100 100\'%3E%3Ccircle cx=\'50\' cy=\'50\' r=\'45\' fill=\'%23ffffff\' stroke=\'%23ff0000\' stroke-width=\'8\'/%3E%3Ctext x=\'50\' y=\'70\' font-size=\'40\' text-anchor=\'middle\' fill=\'%23ff0000\' font-weight=\'bold\'%3E50%3C/text%3E%3C/svg%3E'">
+                        </div>
+                        <span class="text-xs text-slate-500">Snelheidslimiet 50 km/u</span>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-slate-100 p-2 rounded border h-40 flex items-center justify-center">
+                            <img src="kruispuntgooglemaps.png" alt="Google Maps kruispunt" class="max-w-full max-h-36 object-contain"
+                                 onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'300\' viewBox=\'0 0 400 300\'%3E%3Crect width=\'400\' height=\'300\' fill=\'%23e5f2ff\'/%3E%3Ctext x=\'200\' y=\'100\' font-size=\'20\' text-anchor=\'middle\' fill=\'%23002d5e\'%3EGoogle Maps%3C/text%3E%3Ctext x=\'200\' y=\'140\' font-size=\'16\' text-anchor=\'middle\' fill=\'%23002d5e\'%3EWestzijde%3C/text%3E%3Ctext x=\'200\' y=\'170\' font-size=\'16\' text-anchor=\'middle\' fill=\'%23002d5e\'%3EZaandam%3C/text%3E%3C/svg%3E'">
+                        </div>
+                        <span class="text-xs text-slate-500">Locatie</span>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-slate-100 p-2 rounded border h-40 flex items-center justify-center">
+                            <img src="overzichtkruispunt.png" alt="Overzicht kruispunt" class="max-w-full max-h-36 object-contain"
+                                 onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'300\' viewBox=\'0 0 400 300\'%3E%3Crect width=\'400\' height=\'300\' fill=\'%23fff3e0\'/%3E%3Cline x1=\'0\' y1=\'150\' x2=\'400\' y2=\'150\' stroke=\'%23333\' stroke-width=\'3\'/%3E%3Cline x1=\'200\' y1=\'0\' x2=\'200\' y2=\'300\' stroke=\'%23333\' stroke-width=\'3\'/%3E%3Ccircle cx=\'200\' cy=\'150\' r=\'20\' fill=\'%23ff0000\'/%3E%3C/svg%3E'">
+                        </div>
+                        <span class="text-xs text-slate-500">Overzicht kruispunt</span>
+                    </div>
+                </div>
+
+                <div class="bg-blue-50 p-4 rounded text-xs md:text-sm text-blue-900 space-y-1">
+                    <p><strong>Dossiergegevens ter plaatse:</strong></p>
+                    <p>• <strong>Handelen & Bevoegdheden:</strong> Kruising afgezet, eerste hulp geboden, rijbewijs gevorderd (art. 160 Wegenverkeerswet), voorlopige ademtest negatief (geen alcohol), om 14:32 uur cautie gegeven.</p>
+                    <p>• <strong>Belastend (automobilist):</strong> Remspoor van 18 meter voorbij stopstreep; getuige De Vries zag de auto door rood rijden.</p>
+                    <p>• <strong>Ontlastend (automobilist):</strong> Getuige Jansen verklaarde dat de motorrijder zonder verlichting in de laagstaande zon reed en plotseling van rijstrook wisselde; ademtest automobilist was schoon.</p>
+                </div>
+            </section>
+
+            <!-- DEEL A: INTERACTIEVE KETEN-SIMULATIE -->
+            <section class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm">
+                <span class="inline-block bg-green-100 text-green-900 text-xs font-bold px-2.5 py-1 rounded mb-2">TOEPASSEN • SIMULATIE DEEL A</span>
+                <h3 class="text-xl font-bold text-[#002d5e] mb-2">Bouw het Proces-Verbaal & Doorsta de Keten-toets</h3>
+                <p class="text-sm text-slate-600 mb-4">Kies per onderdeel de juiste formulering en laat jouw Proces-Verbaal direct toetsen door alle schakels in de keten.</p>
+
+                <div id="simBlocks"></div>
+
+                <div class="flex flex-wrap gap-3 mt-4">
+                    <button onclick="evaluateSimulation()" class="bg-yellow-500 text-slate-900 font-bold px-5 py-2.5 rounded-lg text-sm hover:bg-yellow-400 transition">
+                        ⚖️ Laat de Proces-Verbaal-keten toetsen
+                    </button>
+                    <button onclick="resetSimulation()" class="bg-white border border-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg text-sm hover:bg-slate-100 transition">
+                        Opnieuw kiezen
+                    </button>
+                </div>
+
+                <div id="simResultBox" class="hidden mt-6 space-y-3">
+                    <h4 class="font-bold text-[#002d5e]">Terugkoppeling vanuit de keten:</h4>
+                    <div id="simReviews" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- DEEL B: SCHRIJF & VERSTUUR NAAR FIREBASE LIVEFEED -->
+            <section class="bg-slate-900 p-6 rounded-lg text-white">
+                <span class="inline-block bg-yellow-500 text-slate-900 text-xs font-bold px-2.5 py-1 rounded mb-2">TOEPASSEN • SIMULATIE DEEL B</span>
+                <h2 class="font-bold text-yellow-500 text-xl mb-1">Definitief Proces-Verbaal van Bevindingen opstellen</h2>
+                <p class="text-xs text-slate-300 mb-4">Controleer jouw tekst met de checklist en deel het met jouw eenheid in de Live Eenheidsfeed.</p>
+                
+                <!-- Vernieuwde Checklist op basis van lesinhoud -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4" id="feedbackChecklist">
+                    <label class="flex items-center gap-2 bg-white/5 p-2.5 rounded">
+                        <input type="checkbox" value="Strafbaar feit & Gevolgen beschreven" class="accent-yellow-500">
+                        <span class="text-sm">Strafbaar feit & gevolgen beschreven?</span>
+                    </label>
+                    <label class="flex items-center gap-2 bg-white/5 p-2.5 rounded">
+                        <input type="checkbox" value="Belastende en ontlastende feiten opgenomen" class="accent-yellow-500">
+                        <span class="text-sm">Belastende én ontlastende feiten opgenomen?</span>
+                    </label>
+                    <label class="flex items-center gap-2 bg-white/5 p-2.5 rounded">
+                        <input type="checkbox" value="Handelen & Bevoegdheden verantwoord" class="accent-yellow-500">
+                        <span class="text-sm">Handelen & inzet bevoegdheden verantwoord?</span>
+                    </label>
+                    <label class="flex items-center gap-2 bg-white/5 p-2.5 rounded">
+                        <input type="checkbox" value="Procedure & wettelijke voorschriften gevolgd" class="accent-yellow-500">
+                        <span class="text-sm">Procedure & wettelijke voorschriften gevolgd?</span>
+                    </label>
+                    <label class="flex items-center gap-2 bg-white/5 p-2.5 rounded md:col-span-2">
+                        <input type="checkbox" value="Feitelijk beschreven zonder eigen oordeel" class="accent-yellow-500">
+                        <span class="text-sm">Zelf niet geoordeeld (alleen feiten beschreven zodat de keten conclusies kan trekken)?</span>
+                    </label>
+                </div>
+                
+                <textarea id="pvInput" class="w-full bg-white/10 border border-white/20 p-4 rounded text-white h-48 text-sm" placeholder="Stel hier uw definitieve Proces-Verbaal van Bevindingen op (of gebruik de toetsknop hierboven om uw simulatiekeuzes alvast te laden en te verfijnen)..."></textarea>
+                
+                <button onclick="sendData('Proces-Verbaal van Bevindingen', 'pvInput')" class="w-full bg-yellow-500 text-slate-900 py-3 mt-4 rounded font-bold hover:bg-yellow-400 transition">
+                    Verstuur Proces-Verbaal naar Live Eenheidsfeed
+                </button>
+            </section>
+
+            <!-- LIVE FEED -->
+            <section class="border-t pt-6">
+                <h2 class="font-bold text-xl text-blue-900 mb-4">Live Eenheidsfeed</h2>
+                <div id="liveFeed" class="min-h-[200px] bg-white rounded-lg p-4 border"></div>
+            </section>
+
+            <div class="flex justify-start">
+                <button onclick="goToScreen(3)" class="bg-white border border-slate-300 text-slate-700 px-5 py-3 rounded-lg font-bold text-sm hover:bg-slate-100 transition">
+                    ← Terug naar het Keten-Spel
+                </button>
+            </div>
         </section>
         
         <!-- FOOTER -->

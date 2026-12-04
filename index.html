@@ -55,6 +55,8 @@
             border-radius: 6px;
             width: 440px;
             max-width: 100%;
+            max-height: 94vh;
+            overflow-y: auto;
             box-shadow: 0 12px 32px rgba(0,0,0,0.35);
             border-top: 6px solid var(--politie-geel);
         }
@@ -590,7 +592,7 @@
             grid-template-columns: 1fr 160px;
             gap: 14px;
             align-items: start;
-            margin-bottom: 14px;
+            margin-bottom: 10px;
         }
         @media (max-width: 680px) {
             .scene-top-row { grid-template-columns: 1fr; }
@@ -603,6 +605,12 @@
             overflow: hidden;
             border: 2px solid var(--politie-blauw);
             background: #0f172a;
+        }
+        #panoramaContainer.witnesses-hidden .witness-hotspot,
+        #panoramaContainer.witnesses-hidden .fb-hotspot-wrap {
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
         }
         #panorama360 { width: 100%; height: 100%; }
         #panoramaFallback {
@@ -617,6 +625,7 @@
             position: relative;
             user-select: none;
             touch-action: none;
+            overflow: hidden;
         }
         #panoramaFallback:active { cursor: grabbing; }
         .pano-fallback-hint {
@@ -631,7 +640,75 @@
             font-size: 11px;
             font-weight: bold;
             pointer-events: none;
+            white-space: nowrap;
         }
+
+        /* GETUIGEN HOTSPOTS IN PANORAMA (ALLEEN SPRAAK, GEEN TEKST) */
+        .witness-hotspot {
+            width: auto !important;
+            height: auto !important;
+            background: none !important;
+            border: none !important;
+            cursor: pointer;
+        }
+        .witness-badge-btn {
+            transform: translate(-50%, -50%);
+            background: rgba(0, 32, 91, 0.92);
+            color: #fff;
+            border: 2px solid var(--politie-geel);
+            border-radius: 20px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+            cursor: pointer;
+            transition: transform 0.15s, background 0.15s;
+        }
+        .witness-badge-btn:hover {
+            background: var(--politie-geel);
+            color: var(--politie-blauw);
+            transform: translate(-50%, -50%) scale(1.07);
+        }
+        .witness-badge-btn.heard {
+            border-color: #2ecc71;
+            background: rgba(27, 94, 32, 0.92);
+        }
+        .fb-hotspot-wrap {
+            position: absolute;
+            z-index: 6;
+            pointer-events: auto;
+        }
+        .witness-audio-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #eef2f8;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            color: var(--politie-blauw);
+            font-weight: bold;
+        }
+        .btn-stop-witness {
+            background: #dc2626;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            display: none;
+        }
+
         .sign50-card {
             border: 1px solid #cbd5e1;
             border-radius: 8px;
@@ -982,8 +1059,12 @@
                 <input type="text" id="userFirstName" placeholder="Bijv. Lisa">
             </div>
             <div class="login-field">
-                <label for="userPartnerName">Naam maatje / collega (tweetal, optioneel):</label>
+                <label for="userPartnerName">Naam 2e collega (tweetal, optioneel):</label>
                 <input type="text" id="userPartnerName" placeholder="Bijv. Sam">
+            </div>
+            <div class="login-field">
+                <label for="userPartner2Name">Naam 3e collega (bij oneven aantal, drietal, optioneel):</label>
+                <input type="text" id="userPartner2Name" placeholder="Bijv. Noah">
             </div>
             <div class="login-field">
                 <label for="userClass">NAVO-klas:</label>
@@ -1085,13 +1166,14 @@
             <div class="location-banner">
                 <div>
                     <div style="font-size:12px; opacity:0.85; text-transform:uppercase; font-weight:bold;">
-                        Werkopdracht in tweetallen — Ga met je maatje naar jullie locatie in het gebouw:
+                        Werkopdracht in tweetallen (of drietal bij oneven aantal) — Ga samen naar jullie locatie in het gebouw:
                     </div>
                     <div class="location-pill" id="assignedLocationBadge">📍 Locatie wordt toegewezen...</div>
                 </div>
                 <div class="duo-controls">
-                    <input type="text" id="casusPartnerInput" placeholder="Naam collega (tweetal)">
-                    <select id="casusLocationSelect" title="Locatie aanpassen om samen met je maatje op dezelfde plek te zitten">
+                    <input type="text" id="casusPartnerInput" placeholder="Naam 2e collega">
+                    <input type="text" id="casusPartner2Input" placeholder="Naam 3e collega (optioneel)">
+                    <select id="casusLocationSelect" title="Locatie aanpassen om samen met je team op dezelfde plek te zitten">
                         <option value="eerste verdieping hal">eerste verdieping hal</option>
                         <option value="tweede verdieping balie">tweede verdieping balie</option>
                         <option value="tweede verdieping ophoudkamers">tweede verdieping ophoudkamers</option>
@@ -1178,7 +1260,7 @@
                             <span style="font-size:11px; color:#64748b;">Sleep met muis of vinger om 360° rond te kijken</span>
                         </div>
                         <div class="scene-top-row">
-                            <div id="panoramaContainer">
+                            <div id="panoramaContainer" class="witnesses-hidden">
                                 <div id="panorama360"></div>
                                 <div id="panoramaFallback">
                                     <div class="pano-fallback-hint">Sleep links/rechts om 360° rond te kijken op het kruispunt</div>
@@ -1192,6 +1274,11 @@
                             </div>
                         </div>
 
+                        <div class="witness-audio-bar" id="witnessAudioBar" style="display:none;">
+                            <span id="witnessAudioStatus">🗣️ Klik in de 360°-afbeelding op de 3 getuigen-hotspots om ze te horen (alleen spraak, geen tekst).</span>
+                            <button type="button" class="btn-stop-witness" id="btnStopWitness" onclick="stopWitnessSpeech()">⏹ Stop getuige</button>
+                        </div>
+
                         <div class="casus-checklist">
                             <div style="font-weight:bold; color:var(--politie-blauw); margin-bottom:6px; text-transform:uppercase; font-size:12px;">
                                 Voortgang porto-contact met Operationeel Centrum:
@@ -1200,6 +1287,7 @@
                             <div class="casus-step" id="step-sitrap">⬜ 2. Sitrap doorgeven (slachtoffer buiten bewustzijn, rug/buik, 50 km/u) + taken collega's + ambulance</div>
                             <div class="casus-step" id="step-verkeer">⬜ 3. Doorgeven aan OC dat je op de kruising staat om het verkeer te regelen</div>
                             <div class="casus-step" id="step-einde">⬜ 4. OC-mededeling ontvangen: slachtoffer naar Zaans Medisch Centrum (Koningin Julianaweg, Zaanstad) &amp; naar bureau voor afhandeling</div>
+                            <div class="casus-step" id="step-getuigen" style="display:none;">⬜ 5. OC-verzoek tijdens PV: getuigen op het kruispunt horen (klik op de 3 hotspots)</div>
                         </div>
                     </div>
                 </div>
@@ -1311,7 +1399,7 @@
                     <table class="score-table">
                         <thead>
                             <tr>
-                                <th>Student / Tweetal</th>
+                                <th>Student / Team</th>
                                 <th>Klas</th>
                                 <th>Locatie Gebouw</th>
                                 <th>Scherm 2 (OVT)</th>
@@ -1380,6 +1468,7 @@
 
         let currentStudent = "";
         let currentPartner = "";
+        let currentPartner2 = "";
         let currentClass = "ALPHA";
         let currentLocation = BUILDING_LOCATIONS[0];
         let isTeacherUser = false;
@@ -1396,6 +1485,21 @@
             return (ts ? new Date(ts) : new Date()).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
         }
 
+        function getTeamDisplayName(s1 = currentStudent, s2 = currentPartner, s3 = currentPartner2) {
+            const names = [s1, s2, s3].map(n => (n || "").trim()).filter(Boolean);
+            if (names.length <= 1) return names[0] || "Student";
+            if (names.length === 2) return `${names[0]} & ${names[1]}`;
+            return `${names[0]}, ${names[1]} & ${names[2]}`;
+        }
+
+        function refreshTeamUI() {
+            const ch = CHANNEL_MAP[currentClass] || "2101";
+            const teamUpper = getTeamDisplayName().toUpperCase();
+            document.getElementById("classDisplay").textContent =
+                `TEAM: ${teamUpper} | KLAS: ${currentClass} (KANAAL ${ch})` + (isTeacherUser ? " [DOCENT]" : "");
+            document.getElementById("playerNameInput").value = getTeamDisplayName();
+        }
+
         function updateHeaderScoreDisplay() {
             document.getElementById("headerScoreDisplay").textContent = `OVT SCORE: ${ovtPoints}/30 | PACMAN: ${pBestScore} PT`;
         }
@@ -1406,6 +1510,7 @@
                 await update(ref(db, `les1_voortgang/${studentDbKey}`), {
                     student: currentStudent,
                     partner: currentPartner,
+                    partner2: currentPartner2,
                     klas: currentClass,
                     locatie: currentLocation,
                     isDocent: isTeacherUser,
@@ -1419,6 +1524,9 @@
         window.showScreen = function(num) {
             if (currentScreen === 4 && num !== 4) {
                 pGameRunning = false;
+            }
+            if (currentScreen === 3 && num !== 3) {
+                stopWitnessSpeech();
             }
             currentScreen = num;
             for (let i = 1; i <= 4; i++) {
@@ -1869,26 +1977,60 @@
         };
 
         /* =====================================================================
-           SCHERM 3: CASUS ZAANDAM (LOCATIE + PORTO + 360° + 50.PNG + PV + LIVEFEED)
+           SCHERM 3: CASUS ZAANDAM (LOCATIE + PORTO + 360° + 50.PNG + GETUIGEN + PV + LIVEFEED)
         ===================================================================== */
         const OC_MSG_START = "Wilt u gaan naar kruising Vincent van Goghweg met de Westzijde in Zaandam. Hier is een motorrijder gevallen. Het slachtoffer is aanspreekbaar en heeft mogelijk letsel. De ambulance is onderweg en u heeft toestemming.";
         const OC_MSG_SLACHTOFFER = "Een van jullie gaat direct naar het slachtoffer. De man is aanspreekbaar en geeft aan dat hij onderuit is gegleden in de bocht, terwijl hij ongeveer 50 kilometer per uur reed. Ook vertelt hij dat hij last heeft van zijn rug en buik. Daarop zie je dat hij wegzakt en buiten bewustzijn raakt.";
         const OC_MSG_SLACHTOFFER_LOG = "Een van jullie gaat direct naar het slachtoffer. De man is aanspreekbaar en geeft aan dat hij onderuit is gegleden in de bocht, terwijl hij ongeveer 50 km/u reed. Ook vertelt hij dat hij last heeft van zijn rug en buik. Daarop zie je dat hij wegzakt en buiten bewustzijn raakt.";
         const OC_MSG_SITRAP_VERZOEK = "Neem contact op met het Operationeel Centrum en geef door: Wat is de sitrap, het situatierapport? Welke taken worden door de collega's uitgevoerd? En moet er een ambulance ter plaatse komen?";
         const OC_MSG_FINAL = "Begrepen. Het slachtoffer is door de ambulance meegenomen naar het ziekenhuis Zaans Medisch Centrum, Koningin Julianaweg in Zaanstad. Jullie gaan nu naar het bureau voor de schriftelijke afhandeling van dit verkeersongeval.";
+        const OC_MSG_GETUIGEN_VRAAG = "Operationeel Centrum voor eenheid ter plaatse. Tussentijdse vraag voor uw proces-verbaal: zijn er al getuigen gehoord van het ongeval? Over.";
+
+        /* 3 GETUIGEN (ALLEEN SPRAAK VIA WEB SPEECH API — GEEN TEKST WEERGEVEN!) */
+        const WITNESS_DATA = {
+            1: {
+                label: "Getuige 1",
+                yaw: 68, pitch: -7,
+                xPct: 0.69, yPct: 0.54,
+                rate: 1.06, pitchVoice: 0.92, voicePref: 0,
+                speech: "Yo agent, luister dan, ik stond hier gewoon aan de zijde van de Vincent van Goghweg, bro, strak naast die paal van dat stoplicht op de hoek. Niemand stond voor me, geen busje niks, dus ik had echt honderd procent vrij zicht op die hele kruising. Ik zag die zwarte motor echt keihard aankomen, bradda. Die gozer reed volgens mij veel harder als vijftig, serieus! Hij gooide die motor helemaal schuin de hoek om, probeerde nog scherp bij te sturen op het asfalt, maar z'n achterwiel begon ineens te glijden. Toen klapte dat voorwiel weg, die motor schuurde met plastic en vonken over de grond en die man vloog zo van z'n zadel en knalde plat op het asfalt. Echt faya man, hij bleef gelijk liggen."
+            },
+            2: {
+                label: "Getuige 2",
+                yaw: 101, pitch: -16,
+                xPct: 0.78, yPct: 0.59,
+                rate: 0.96, pitchVoice: 1.02, voicePref: 1,
+                speech: "Ik was net hier het kruispunt overgestoken en liep al een paar meter door richting het fietspad, toen ik ineens achter me een enorme klap en geschuur over het wegdek hoorde. Ik draaide me direct om en liep terug naar de kruising. Toen zag ik de zwarte motor midden op de weg op zijn kant liggen, met afgebroken onderdelen en donkere vloeistof op het asfalt. Een paar meter verderop lag de motorrijder in een zwart pak met zijn helm nog op. Toen wij bij hem kwamen, was hij eerst nog aanspreekbaar en greep naar zijn rug en buik, maar vlak daarna zag je dat hij wegzakte en niet meer reageerde. Hoe hard hij reed weet ik niet, want ik had hem voor de klap niet zien aankomen."
+            },
+            3: {
+                label: "Getuige 3",
+                yaw: 151, pitch: -13,
+                xPct: 0.92, yPct: 0.57,
+                rate: 1.0, pitchVoice: 1.12, voicePref: 2,
+                speech: "Ik stond hier op de Westzijde bij het rode fietspad en ik keek recht het kruispunt op toen ik die motorrijder in de bocht ineens onderuit zag gaan. Ik schrok echt enorm, ik stond letterlijk als aan de grond genageld en kon even helemaal niets uitbrengen. Wat andere mensen ook zeggen over zijn snelheid, volgens mij reed hij echt niet te hard. Ik zag hem rustig en beheerst aan komen rijden, hooguit veertig of vijfenveertig kilometer per uur, zeker niet harder dan vijftig. Het leek echt alsof hij gewoon onverwacht weggleed op dat gladde stuk asfalt in de bocht."
+            }
+        };
 
         let casusStarted = false;
         let hasReportedTP = false;
+        let tpTimestamp = 0;
         let hasGivenSitrap = false;
         let hasReportedTraffic = false;
         let hasReceivedFinalOC = false;
+        let hasTriggeredWitnessOC = false;
+        let witnessOcTimer = null;
         let lastOcText = OC_MSG_START;
 
         let audioCtx = null;
         let selectedVoice = null;
+        let dutchVoices = [];
         let speechQueue = [];
         let isSpeaking = false;
         let safetySpeechTimer = null;
+
+        let isWitnessSpeaking = false;
+        let witnessSafetyTimer = null;
+        let heardWitnesses = new Set();
 
         let isTransmitting = false;
         let recognition = null;
@@ -1952,10 +2094,11 @@
             if (!("speechSynthesis" in window)) return;
             const voices = window.speechSynthesis.getVoices();
             if (!voices || !voices.length) return;
+            dutchVoices = voices.filter(v => v.lang.toLowerCase().startsWith("nl"));
             selectedVoice =
-                voices.find(v => v.lang.toLowerCase() === "nl-nl" && /google|microsoft|natural|claire|xander|frank|colette|fenna/i.test(v.name)) ||
-                voices.find(v => v.lang.toLowerCase() === "nl-nl") ||
-                voices.find(v => v.lang.toLowerCase().startsWith("nl")) ||
+                dutchVoices.find(v => v.lang.toLowerCase() === "nl-nl" && /google|microsoft|natural|claire|xander|frank|colette|fenna/i.test(v.name)) ||
+                dutchVoices.find(v => v.lang.toLowerCase() === "nl-nl") ||
+                dutchVoices[0] ||
                 null;
         }
         if ("speechSynthesis" in window) {
@@ -1983,6 +2126,7 @@
 
         function drainSpeechQueue() {
             if (isSpeaking || speechQueue.length === 0) return;
+            if (isWitnessSpeaking) stopWitnessSpeech();
             const { text, lcdTitle } = speechQueue.shift();
             isSpeaking = true;
             playRadioChirp();
@@ -2021,6 +2165,86 @@
             }, 180);
         }
 
+        /* GETUIGEN SPRAAK (GEEN TEKST WEERGEVEN!) */
+        window.stopWitnessSpeech = function() {
+            if (witnessSafetyTimer) { clearTimeout(witnessSafetyTimer); witnessSafetyTimer = null; }
+            isWitnessSpeaking = false;
+            if ("speechSynthesis" in window && !isSpeaking) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            const statusEl = document.getElementById("witnessAudioStatus");
+            const stopBtn = document.getElementById("btnStopWitness");
+            if (statusEl) {
+                statusEl.textContent = heardWitnesses.size === 3
+                    ? "🗣️ Alle 3 de getuigen beluisterd (klik opnieuw op een hotspot om te herhalen)."
+                    : "🗣️ Klik in de 360°-afbeelding op de 3 getuigen-hotspots om ze te horen (alleen spraak, geen tekst).";
+            }
+            if (stopBtn) stopBtn.style.display = "none";
+        };
+
+        window.speakWitness = function(id) {
+            if (!hasTriggeredWitnessOC) return;
+            const w = WITNESS_DATA[id];
+            if (!w) return;
+            const statusEl = document.getElementById("witnessAudioStatus");
+            const stopBtn = document.getElementById("btnStopWitness");
+
+            if (isSpeaking) {
+                statusEl.textContent = "⏳ Wacht even tot het Operationeel Centrum is uitgesproken...";
+                return;
+            }
+
+            getAudioContext();
+            if ("speechSynthesis" in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            if (witnessSafetyTimer) { clearTimeout(witnessSafetyTimer); witnessSafetyTimer = null; }
+
+            isWitnessSpeaking = true;
+            heardWitnesses.add(id);
+            document.querySelectorAll(`.witness-badge-btn[data-witness="${id}"]`).forEach(btn => btn.classList.add("heard"));
+
+            if (heardWitnesses.size === 3) {
+                const stepG = document.getElementById("step-getuigen");
+                if (stepG && stepG.style.display !== "none") {
+                    markStepDone("step-getuigen", "5. Alle 3 de getuigen op het kruispunt gehoord");
+                }
+            }
+
+            statusEl.textContent = `🔊 ${w.label} is aan het woord... (luister goed, geen tekst weergegeven)`;
+            stopBtn.style.display = "inline-block";
+
+            if (!("speechSynthesis" in window)) {
+                witnessSafetyTimer = setTimeout(() => window.stopWitnessSpeech(), 2000);
+                return;
+            }
+
+            setTimeout(() => {
+                try {
+                    loadDutchVoice();
+                    const utter = new SpeechSynthesisUtterance(w.speech);
+                    utter.lang = "nl-NL";
+                    utter.rate = w.rate;
+                    utter.pitch = w.pitchVoice;
+                    if (dutchVoices.length > 0) {
+                        utter.voice = dutchVoices[w.voicePref % dutchVoices.length] || selectedVoice;
+                    } else if (selectedVoice) {
+                        utter.voice = selectedVoice;
+                    }
+                    const done = () => {
+                        if (!isWitnessSpeaking) return;
+                        window.stopWitnessSpeech();
+                    };
+                    utter.onend = done;
+                    utter.onerror = done;
+                    witnessSafetyTimer = setTimeout(done, Math.max(6000, w.speech.length * 95));
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {
+                    window.stopWitnessSpeech();
+                }
+            }, 80);
+        };
+
         function addPortoLogEntry(senderLabel, roleLabel, logText, speechText, isOwn) {
             const logEl = document.getElementById("rx-log");
             const ch = CHANNEL_MAP[currentClass] || "2101";
@@ -2056,12 +2280,72 @@
             queueOcSpeech(lastOcText || OC_MSG_START, "RX: OPERATIONEEL CENTRUM");
         };
 
-        /* 360° PANORAMA VIEWER VOOR 'kruispunt.jpeg' */
+        /* 360° PANORAMA VIEWER VOOR 'kruispunt.jpeg' + 3 GETUIGEN HOTSPOTS */
+        function createWitnessHotspotDOM(hotSpotDiv, args) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "witness-badge-btn" + (heardWitnesses.has(args.id) ? " heard" : "");
+            btn.dataset.witness = String(args.id);
+            btn.innerHTML = `<span>🗣️</span><span>${escapeHtml(args.label)}</span>`;
+            hotSpotDiv.appendChild(btn);
+        }
+
         function activateFallbackPanorama() {
             document.getElementById("panorama360").style.display = "none";
             const fb = document.getElementById("panoramaFallback");
             fb.style.display = "block";
+
+            let aspect = 2;
+            const probe = new Image();
+            probe.onload = () => {
+                if (probe.naturalWidth && probe.naturalHeight) aspect = probe.naturalWidth / probe.naturalHeight;
+                positionFallbackHotspots();
+            };
+            probe.src = "kruispunt.jpeg";
+
+            const hotspotEls = {};
+            [1, 2, 3].forEach(id => {
+                const w = WITNESS_DATA[id];
+                const wrap = document.createElement("div");
+                wrap.className = "fb-hotspot-wrap";
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "witness-badge-btn" + (heardWitnesses.has(id) ? " heard" : "");
+                btn.dataset.witness = String(id);
+                btn.innerHTML = `<span>🗣️</span><span>${escapeHtml(w.label)}</span>`;
+                btn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    window.speakWitness(id);
+                });
+                wrap.appendChild(btn);
+                fb.appendChild(wrap);
+                hotspotEls[id] = wrap;
+            });
+
             let posX = 0, dragging = false, startX = 0;
+
+            function positionFallbackHotspots() {
+                const tileW = (fb.clientHeight || 360) * aspect;
+                const viewW = fb.clientWidth || 600;
+                [1, 2, 3].forEach(id => {
+                    const w = WITNESS_DATA[id];
+                    const el = hotspotEls[id];
+                    if (!el) return;
+                    const x = ((posX + w.xPct * tileW) % tileW + tileW) % tileW;
+                    el.style.top = `${w.yPct * 100}%`;
+                    if (x >= -40 && x <= viewW + 40) {
+                        el.style.display = "block";
+                        el.style.left = `${x}px`;
+                    } else {
+                        el.style.display = "none";
+                    }
+                });
+            }
+
+            // Start zicht zodanig dat de eerste getuigen in beeld staan
+            posX = -((fb.clientHeight || 360) * aspect) * 0.38;
+            fb.style.backgroundPosition = `${posX}px center`;
+            positionFallbackHotspots();
 
             const onDown = (clientX) => { dragging = true; startX = clientX; };
             const onMove = (clientX) => {
@@ -2070,15 +2354,24 @@
                 startX = clientX;
                 posX += dx;
                 fb.style.backgroundPosition = `${posX}px center`;
+                positionFallbackHotspots();
             };
             const onUp = () => { dragging = false; };
 
-            fb.addEventListener("mousedown", e => onDown(e.clientX));
+            fb.addEventListener("mousedown", e => {
+                if (e.target.closest(".witness-badge-btn")) return;
+                onDown(e.clientX);
+            });
             window.addEventListener("mousemove", e => onMove(e.clientX));
             window.addEventListener("mouseup", onUp);
-            fb.addEventListener("touchstart", e => { e.preventDefault(); onDown(e.touches[0].clientX); }, { passive: false });
+            fb.addEventListener("touchstart", e => {
+                if (e.target.closest(".witness-badge-btn")) return;
+                e.preventDefault();
+                onDown(e.touches[0].clientX);
+            }, { passive: false });
             window.addEventListener("touchmove", e => { if (dragging) { onMove(e.touches[0].clientX); } }, { passive: true });
             window.addEventListener("touchend", onUp);
+            window.addEventListener("resize", positionFallbackHotspots);
         }
 
         function init360Scene() {
@@ -2097,9 +2390,17 @@
                             autoLoad: true,
                             showZoomCtrl: true,
                             mouseZoom: false,
-                            yaw: 15,
+                            yaw: 40,
                             pitch: -8,
-                            hfov: 100
+                            hfov: 102,
+                            hotSpots: [1, 2, 3].map(id => ({
+                                pitch: WITNESS_DATA[id].pitch,
+                                yaw: WITNESS_DATA[id].yaw,
+                                cssClass: "witness-hotspot",
+                                createTooltipFunc: createWitnessHotspotDOM,
+                                createTooltipArgs: { id, label: WITNESS_DATA[id].label },
+                                clickHandlerFunc: () => window.speakWitness(id)
+                            }))
                         });
                         panoViewer.on("error", activateFallbackPanorama);
                     } catch (err) {
@@ -2118,6 +2419,41 @@
             el.textContent = "☑ " + text;
         }
 
+        /* ONVERWACHTE OC-OPROEP OVER GETUIGEN TIJDENS HET TYPEN IN #pvText */
+        function triggerUnexpectedWitnessOcCall() {
+            if (hasTriggeredWitnessOC || currentScreen !== 3) {
+                witnessOcTimer = null;
+                return;
+            }
+            if (isSpeaking || isWitnessSpeaking || isTransmitting) {
+                witnessOcTimer = setTimeout(triggerUnexpectedWitnessOcCall, 2000);
+                return;
+            }
+            hasTriggeredWitnessOC = true;
+            witnessOcTimer = null;
+
+            // Nu pas de getuigen-hotspots en de audiobalk in de 360°-afbeelding zichtbaar maken
+            document.getElementById("panoramaContainer")?.classList.remove("witnesses-hidden");
+            const wBar = document.getElementById("witnessAudioBar");
+            if (wBar) wBar.style.display = "flex";
+
+            const stepG = document.getElementById("step-getuigen");
+            if (stepG) stepG.style.display = "block";
+
+            addPortoLogEntry("OPERATIONEEL CENTRUM", "OPROEP", OC_MSG_GETUIGEN_VRAAG, OC_MSG_GETUIGEN_VRAAG, false);
+            queueOcSpeech(OC_MSG_GETUIGEN_VRAAG, "RX: VRAAG GETUIGEN");
+        }
+
+        function maybeScheduleUnexpectedOcCall() {
+            if (hasTriggeredWitnessOC || witnessOcTimer || !hasReportedTP) return;
+            const len = pvTextEl.value.trim().length;
+            const timeSinceTP = Date.now() - tpTimestamp;
+            if ((hasReceivedFinalOC && len >= 35) || (len >= 90 && timeSinceTP >= 15000)) {
+                const delay = 5000 + Math.floor(Math.random() * 6000); // 5 tot 11 sec onverwacht tijdens typen
+                witnessOcTimer = setTimeout(triggerUnexpectedWitnessOcCall, delay);
+            }
+        }
+
         function handleStudentPortoMessage(rawText) {
             const cleaned = rawText.trim();
             if (!cleaned) return;
@@ -2128,6 +2464,7 @@
             // Stap 1 -> Meldt ter plaatse
             if (!hasReportedTP && /ter plaatse|\btp\b|aangekomen|we zijn er|ik ben er|geariveerd|gearriveerd|kruispunt|kruising/i.test(q)) {
                 hasReportedTP = true;
+                tpTimestamp = Date.now();
                 init360Scene();
                 markStepDone("step-tp", "1. Ter plaatse gemeld op kruising Vincent van Goghweg / Westzijde");
 
@@ -2155,6 +2492,19 @@
                         queueOcSpeech(reply, "RX: OPERATIONEEL CENTRUM");
                     }, 450);
                 }
+                return;
+            }
+
+            // Reactie nadat het OC onverwacht naar getuigen heeft gevraagd
+            if (hasTriggeredWitnessOC && /getuige|verklaring|nee|nog niet|ja|gehoord|gesproken|bezig|horen|snelheid|overgestoken|westzijde|vincent/i.test(q)) {
+                const isNotYet = /\b(nee|nog niet|gaan we|nu doen|zo meteen|bezig)\b/i.test(q) && !/\b(gehoord|gesproken|verklaarde|zei)\b/i.test(q);
+                const reply = isNotYet
+                    ? `Begrepen ${currentStudent}. Kijk in het 360-gradenbeeld van het kruispunt en klik op de drie getuigen om naar hun verklaring te luisteren. Verwerk die vervolgens in uw proces-verbaal van bevindingen. Over.`
+                    : `Ontvangen ${currentStudent}. Zorg dat alle gehoorde getuigenverklaringen nauwkeurig en feitelijk worden opgenomen in jullie proces-verbaal van bevindingen. Over.`;
+                setTimeout(() => {
+                    addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", reply, reply, false);
+                    queueOcSpeech(reply, "RX: OPERATIONEEL CENTRUM");
+                }, 450);
                 return;
             }
 
@@ -2227,6 +2577,7 @@
         function startPTT(e) {
             if (e) e.preventDefault();
             if (isTransmitting) return;
+            if (isWitnessSpeaking) stopWitnessSpeech();
             isTransmitting = true;
             if (pttStopTimer) { clearTimeout(pttStopTimer); pttStopTimer = null; }
 
@@ -2330,10 +2681,16 @@
             if (e.key === "Enter") { e.preventDefault(); window.sendManualPorto(); }
         });
 
-        /* DUO LOCATIE & PARTNER */
+        /* TEAM LOCATIE & COLLEGA'S */
         document.getElementById("casusPartnerInput").addEventListener("input", (e) => {
             currentPartner = e.target.value.trim();
+            refreshTeamUI();
             saveVoortgang({ partner: currentPartner });
+        });
+        document.getElementById("casusPartner2Input").addEventListener("input", (e) => {
+            currentPartner2 = e.target.value.trim();
+            refreshTeamUI();
+            saveVoortgang({ partner2: currentPartner2 });
         });
         document.getElementById("casusLocationSelect").addEventListener("change", (e) => {
             currentLocation = e.target.value;
@@ -2352,6 +2709,7 @@
         }
         pvTextEl.addEventListener("input", () => {
             updatePvWordCount();
+            maybeScheduleUnexpectedOcCall();
             try { localStorage.setItem(getDraftStorageKey(), pvTextEl.value); } catch (e) {}
         });
 
@@ -2379,7 +2737,7 @@
             btn.disabled = true;
             btn.textContent = "BEZIG MET INLEVEREN...";
             try {
-                const authorTitle = currentPartner ? `${currentStudent} & ${currentPartner}` : currentStudent;
+                const authorTitle = getTeamDisplayName();
                 await push(ref(db, `les1_pv/${currentClass}`), {
                     student: authorTitle,
                     klas: currentClass,
@@ -2725,7 +3083,7 @@
 
         async function savePacmanScoreToFirebase(score, level) {
             if (!studentDbKey) return;
-            const playerName = (document.getElementById("playerNameInput").value || currentStudent || "Agent").trim();
+            const playerName = (document.getElementById("playerNameInput").value || getTeamDisplayName() || "Agent").trim();
             try {
                 await set(ref(db, `les1_pacman/${currentClass}/${studentDbKey}`), {
                     name: playerName,
@@ -2997,7 +3355,7 @@
             }
             tbody.innerHTML = "";
             rows.forEach(item => {
-                const nameText = item.partner ? `${item.student} & ${item.partner}` : (item.student || "Student");
+                const nameText = getTeamDisplayName(item.student, item.partner, item.partner2);
                 const ovtCell = item.ovtStatus
                     ? `<span class="pill ${item.ovtStatus === 'Afgerond' ? 'pill-done' : 'pill-busy'}">${item.ovtPunten ?? 0}/30 pnt</span>`
                     : `<span class="pill pill-wait">Wacht</span>`;
@@ -3029,6 +3387,7 @@
         window.startLesson = async function() {
             const nameVal = document.getElementById("userFirstName").value.trim();
             const partnerVal = document.getElementById("userPartnerName").value.trim();
+            const partner2Val = document.getElementById("userPartner2Name").value.trim();
             const classVal = document.getElementById("userClass").value;
             const teacherVal = document.getElementById("isTeacherLogin").checked || nameVal.toLowerCase() === "docent";
 
@@ -3040,6 +3399,7 @@
 
             currentStudent = nameVal;
             currentPartner = partnerVal;
+            currentPartner2 = partner2Val;
             currentClass = classVal;
             isTeacherUser = teacherVal;
             studentDbKey = `${currentClass}_${currentStudent}`.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
@@ -3054,6 +3414,7 @@
                     const ex = snap.val();
                     if (ex.locatie && BUILDING_LOCATIONS.includes(ex.locatie)) currentLocation = ex.locatie;
                     if (ex.partner && !currentPartner) currentPartner = ex.partner;
+                    if (ex.partner2 && !currentPartner2) currentPartner2 = ex.partner2;
                     if (ex.ovtPunten) ovtPoints = ex.ovtPunten;
                     if (ex.pacmanScore) pBestScore = ex.pacmanScore;
                 } else if (!isTeacherUser) {
@@ -3063,17 +3424,15 @@
 
             // UI vullen
             const ch = CHANNEL_MAP[currentClass] || "2101";
-            document.getElementById("classDisplay").textContent =
-                `STUDENT: ${currentStudent.toUpperCase()}${currentPartner ? " & " + currentPartner.toUpperCase() : ""} | KLAS: ${currentClass} (KANAAL ${ch})` + (isTeacherUser ? " [DOCENT]" : "");
+            refreshTeamUI();
             document.getElementById("assignedLocationBadge").textContent = `📍 ${currentLocation}`;
             document.getElementById("casusLocationSelect").value = currentLocation;
             document.getElementById("casusPartnerInput").value = currentPartner;
+            document.getElementById("casusPartner2Input").value = currentPartner2;
 
             document.getElementById("topbar-info").textContent = `Kanaal: ${ch} (${currentClass})`;
             document.getElementById("topbar-role").textContent = `Eenheid • ${currentStudent}`;
             resetPortoLCDIdle();
-
-            document.getElementById("playerNameInput").value = currentPartner ? `${currentStudent} & ${currentPartner}` : currentStudent;
 
             const teacherWrap = document.getElementById("teacherClassFilterWrap");
             if (isTeacherUser) {

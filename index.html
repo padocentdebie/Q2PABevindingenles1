@@ -1041,18 +1041,36 @@
         .pill-done { background: #e8f5e9; color: #1b5e20; }
         .pill-busy { background: #fff8e1; color: #b26a00; }
         .pill-wait { background: #eeeeee; color: #666; }
+
+        /* DATABASE RESET */
+        .admin-section {
+            margin-top: 36px;
+            border-top: 1px solid #ddd;
+            padding-top: 16px;
+            text-align: right;
+        }
+        .btn-reset {
+            background: var(--gevaar-rood);
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 3px;
+        }
     </style>
 </head>
 <body>
 
     <!-- ============================================================
-         INLOGSCHERM (12 NAVO-KLASSEN)
+         INLOGSCHERM (12 NAVO-KLASSEN + ROEPNUMMER PER KOPPEL)
     ============================================================ -->
     <div id="login-overlay">
         <div class="login-card">
             <h2>LES 1: PV BEVINDINGEN</h2>
             <p style="font-size:13px; color:#555; margin:0 0 18px 0;">
-                Log in met je naam en NAVO-klas om de les te starten.
+                Log in met je naam, jullie roepnummer en NAVO-klas om de les te starten.
             </p>
             <div class="login-field">
                 <label for="userFirstName">Jouw naam:</label>
@@ -1065,6 +1083,26 @@
             <div class="login-field">
                 <label for="userPartner2Name">Naam 3e collega (bij oneven aantal, drietal, optioneel):</label>
                 <input type="text" id="userPartner2Name" placeholder="Bijv. Noah">
+            </div>
+            <div class="login-field">
+                <label for="userCallsign">Roepnummer eenheid (per koppel/team):</label>
+                <select id="userCallsign">
+                    <option value="41-01">41-01</option>
+                    <option value="41-02">41-02</option>
+                    <option value="41-03">41-03</option>
+                    <option value="41-04">41-04</option>
+                    <option value="41-05">41-05</option>
+                    <option value="41-06">41-06</option>
+                    <option value="41-07">41-07</option>
+                    <option value="41-08">41-08</option>
+                    <option value="41-09">41-09</option>
+                    <option value="41-10">41-10</option>
+                    <option value="41-11">41-11</option>
+                    <option value="41-12">41-12</option>
+                    <option value="41-13">41-13</option>
+                    <option value="41-14">41-14</option>
+                    <option value="41-15">41-15</option>
+                </select>
             </div>
             <div class="login-field">
                 <label for="userClass">NAVO-klas:</label>
@@ -1204,7 +1242,7 @@
                             <div class="led-pulse"></div>
                             <div>
                                 <div style="font-size:13px; font-weight:900; color:#fff;" id="topbar-info">Kanaal: 2101</div>
-                                <div style="font-size:11px; color:#94a3b8;" id="topbar-role">Eenheid • Student</div>
+                                <div style="font-size:11px; color:#94a3b8;" id="topbar-role">Eenheid • 41-01</div>
                             </div>
                         </div>
                         <button type="button" class="btn-repeat-oc" onclick="repeatLastOcMessage()">📢 Herhaal OC</button>
@@ -1414,6 +1452,10 @@
                 </div>
             </div>
         </section>
+
+        <div class="admin-section">
+            <button type="button" class="btn-reset" onclick="resetDatabase()">DATABASE RESET — ALLE TEKSTEN VERWIJDEREN</button>
+        </div>
     </div>
 
     <!-- PACMAN KENNISVERIFICATIE MODAL -->
@@ -1469,6 +1511,7 @@
         let currentStudent = "";
         let currentPartner = "";
         let currentPartner2 = "";
+        let currentCallsign = "41-01";
         let currentClass = "ALPHA";
         let currentLocation = BUILDING_LOCATIONS[0];
         let isTeacherUser = false;
@@ -1496,7 +1539,7 @@
             const ch = CHANNEL_MAP[currentClass] || "2101";
             const teamUpper = getTeamDisplayName().toUpperCase();
             document.getElementById("classDisplay").textContent =
-                `TEAM: ${teamUpper} | KLAS: ${currentClass} (KANAAL ${ch})` + (isTeacherUser ? " [DOCENT]" : "");
+                `TEAM: ${teamUpper} | KLAS: ${currentClass} (KANAAL ${ch}) | ROEPNR: ${currentCallsign}` + (isTeacherUser ? " [DOCENT]" : "");
             document.getElementById("playerNameInput").value = getTeamDisplayName();
         }
 
@@ -1511,6 +1554,7 @@
                     student: currentStudent,
                     partner: currentPartner,
                     partner2: currentPartner2,
+                    roepnummer: currentCallsign,
                     klas: currentClass,
                     locatie: currentLocation,
                     isDocent: isTeacherUser,
@@ -1979,12 +2023,21 @@
         /* =====================================================================
            SCHERM 3: CASUS ZAANDAM (LOCATIE + PORTO + 360° + 50.PNG + GETUIGEN + PV + LIVEFEED)
         ===================================================================== */
-        const OC_MSG_START = "Wilt u gaan naar kruising Vincent van Goghweg met de Westzijde in Zaandam. Hier is een motorrijder gevallen. Het slachtoffer is aanspreekbaar en heeft mogelijk letsel. De ambulance is onderweg en u heeft toestemming.";
+        const OC_MSG_START_BODY = "wilt u gaan naar kruising Vincent van Goghweg met de Westzijde in Zaandam. Hier is een motorrijder gevallen. Het slachtoffer is aanspreekbaar en heeft mogelijk letsel. De ambulance is onderweg en u heeft toestemming.";
         const OC_MSG_SLACHTOFFER = "Een van jullie gaat direct naar het slachtoffer. De man is aanspreekbaar en geeft aan dat hij onderuit is gegleden in de bocht, terwijl hij ongeveer 50 kilometer per uur reed. Ook vertelt hij dat hij last heeft van zijn rug en buik. Daarop zie je dat hij wegzakt en buiten bewustzijn raakt.";
         const OC_MSG_SLACHTOFFER_LOG = "Een van jullie gaat direct naar het slachtoffer. De man is aanspreekbaar en geeft aan dat hij onderuit is gegleden in de bocht, terwijl hij ongeveer 50 km/u reed. Ook vertelt hij dat hij last heeft van zijn rug en buik. Daarop zie je dat hij wegzakt en buiten bewustzijn raakt.";
         const OC_MSG_SITRAP_VERZOEK = "Neem contact op met het Operationeel Centrum en geef door: Wat is de sitrap, het situatierapport? Welke taken worden door de collega's uitgevoerd? En moet er een ambulance ter plaatse komen?";
-        const OC_MSG_FINAL = "Begrepen. Het slachtoffer is door de ambulance meegenomen naar het ziekenhuis Zaans Medisch Centrum, Koningin Julianaweg in Zaanstad. Jullie gaan nu naar het bureau voor de schriftelijke afhandeling van dit verkeersongeval.";
-        const OC_MSG_GETUIGEN_VRAAG = "Operationeel Centrum voor eenheid ter plaatse. Tussentijdse vraag voor uw proces-verbaal: zijn er al getuigen gehoord van het ongeval? Over.";
+        const OC_MSG_FINAL_BODY = "Het slachtoffer is door de ambulance meegenomen naar het ziekenhuis Zaans Medisch Centrum, Koningin Julianaweg in Zaanstad. Jullie gaan nu naar het bureau voor de schriftelijke afhandeling van dit verkeersongeval.";
+
+        function getOcStartMsg() {
+            return `Eenheid ${currentCallsign}, ${OC_MSG_START_BODY}`;
+        }
+        function getOcFinalMsg() {
+            return `Begrepen eenheid ${currentCallsign}. ${OC_MSG_FINAL_BODY}`;
+        }
+        function getOcGetuigenMsg() {
+            return `Operationeel Centrum voor eenheid ${currentCallsign}. Tussentijdse vraag voor uw proces-verbaal: zijn er al getuigen gehoord van het ongeval? Over.`;
+        }
 
         /* 3 GETUIGEN (ALLEEN SPRAAK VIA WEB SPEECH API — GEEN TEKST WEERGEVEN!) */
         const WITNESS_DATA = {
@@ -2019,7 +2072,7 @@
         let hasReceivedFinalOC = false;
         let hasTriggeredWitnessOC = false;
         let witnessOcTimer = null;
-        let lastOcText = OC_MSG_START;
+        let lastOcText = "";
 
         let audioCtx = null;
         let selectedVoice = null;
@@ -2114,8 +2167,12 @@
         function resetPortoLCDIdle() {
             const ch = CHANNEL_MAP[currentClass] || "2101";
             document.getElementById("lcd-channel").textContent = `CH: ${ch} (${currentClass})`;
-            document.getElementById("lcd-role").textContent = `KLAS: ${currentClass} • ${currentStudent.toUpperCase()}`;
+            document.getElementById("lcd-role").textContent = `KLAS: ${currentClass} • ROEPNR: ${currentCallsign}`;
             setPortoLCD("● STAND-BY", "KANAAL OPEN");
+        }
+
+        function formatSpeechText(text) {
+            return String(text || "").replace(/\b(\d{2})-(\d{2})\b/g, "$1 $2");
         }
 
         function queueOcSpeech(text, lcdTitle = "RX: OPERATIONEEL CENTRUM") {
@@ -2152,7 +2209,7 @@
                         window.speechSynthesis.cancel();
                     }
                     loadDutchVoice();
-                    const utter = new SpeechSynthesisUtterance(text);
+                    const utter = new SpeechSynthesisUtterance(formatSpeechText(text));
                     utter.lang = "nl-NL";
                     utter.rate = 1.0;
                     utter.pitch = 1.0;
@@ -2272,12 +2329,13 @@
             casusStarted = true;
             getAudioContext();
             document.getElementById("rx-log").innerHTML = "";
-            addPortoLogEntry("OPERATIONEEL CENTRUM", "MELDING", OC_MSG_START, OC_MSG_START, false);
-            queueOcSpeech(OC_MSG_START, "RX: OC MELDING");
+            const startMsg = getOcStartMsg();
+            addPortoLogEntry("OPERATIONEEL CENTRUM", "MELDING", startMsg, startMsg, false);
+            queueOcSpeech(startMsg, "RX: OC MELDING");
         }
 
         window.repeatLastOcMessage = function() {
-            queueOcSpeech(lastOcText || OC_MSG_START, "RX: OPERATIONEEL CENTRUM");
+            queueOcSpeech(lastOcText || getOcStartMsg(), "RX: OPERATIONEEL CENTRUM");
         };
 
         /* 360° PANORAMA VIEWER VOOR 'kruispunt.jpeg' + 3 GETUIGEN HOTSPOTS */
@@ -2440,8 +2498,9 @@
             const stepG = document.getElementById("step-getuigen");
             if (stepG) stepG.style.display = "block";
 
-            addPortoLogEntry("OPERATIONEEL CENTRUM", "OPROEP", OC_MSG_GETUIGEN_VRAAG, OC_MSG_GETUIGEN_VRAAG, false);
-            queueOcSpeech(OC_MSG_GETUIGEN_VRAAG, "RX: VRAAG GETUIGEN");
+            const msg = getOcGetuigenMsg();
+            addPortoLogEntry("OPERATIONEEL CENTRUM", "OPROEP", msg, msg, false);
+            queueOcSpeech(msg, "RX: VRAAG GETUIGEN");
         }
 
         function maybeScheduleUnexpectedOcCall() {
@@ -2459,7 +2518,7 @@
             if (!cleaned) return;
             const q = cleaned.toLowerCase();
 
-            addPortoLogEntry(currentStudent.toUpperCase(), "EENHEID", cleaned, cleaned, true);
+            addPortoLogEntry(`EENHEID ${currentCallsign}`, "EENHEID", cleaned, cleaned, true);
 
             // Stap 1 -> Meldt ter plaatse
             if (!hasReportedTP && /ter plaatse|\btp\b|aangekomen|we zijn er|ik ben er|geariveerd|gearriveerd|kruispunt|kruising/i.test(q)) {
@@ -2480,13 +2539,13 @@
 
             if (!hasReportedTP) {
                 if (/onderweg|aanrijdend|begrepen|ontvangen|toestemming/i.test(q)) {
-                    const reply = `Begrepen ${currentStudent}, u bent aanrijdend met toestemming naar de kruising Vincent van Goghweg met de Westzijde in Zaandam. Meldt u zich zodra u ter plaatse bent. Over.`;
+                    const reply = `Begrepen eenheid ${currentCallsign}, u bent aanrijdend met toestemming naar de kruising Vincent van Goghweg met de Westzijde in Zaandam. Meldt u zich zodra u ter plaatse bent. Over.`;
                     setTimeout(() => {
                         addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", reply, reply, false);
                         queueOcSpeech(reply, "RX: OPERATIONEEL CENTRUM");
                     }, 450);
                 } else {
-                    const reply = `Operationeel Centrum voor ${currentStudent}: bevestig wanneer u ter plaatse bent op de kruising Vincent van Goghweg met de Westzijde in Zaandam. Over.`;
+                    const reply = `Operationeel Centrum voor eenheid ${currentCallsign}: bevestig wanneer u ter plaatse bent op de kruising Vincent van Goghweg met de Westzijde in Zaandam. Over.`;
                     setTimeout(() => {
                         addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", reply, reply, false);
                         queueOcSpeech(reply, "RX: OPERATIONEEL CENTRUM");
@@ -2499,8 +2558,8 @@
             if (hasTriggeredWitnessOC && /getuige|verklaring|nee|nog niet|ja|gehoord|gesproken|bezig|horen|snelheid|overgestoken|westzijde|vincent/i.test(q)) {
                 const isNotYet = /\b(nee|nog niet|gaan we|nu doen|zo meteen|bezig)\b/i.test(q) && !/\b(gehoord|gesproken|verklaarde|zei)\b/i.test(q);
                 const reply = isNotYet
-                    ? `Begrepen ${currentStudent}. Kijk in het 360-gradenbeeld van het kruispunt en klik op de drie getuigen om naar hun verklaring te luisteren. Verwerk die vervolgens in uw proces-verbaal van bevindingen. Over.`
-                    : `Ontvangen ${currentStudent}. Zorg dat alle gehoorde getuigenverklaringen nauwkeurig en feitelijk worden opgenomen in jullie proces-verbaal van bevindingen. Over.`;
+                    ? `Begrepen eenheid ${currentCallsign}. Kijk in het 360-gradenbeeld van het kruispunt en klik op de drie getuigen om naar hun verklaring te luisteren. Verwerk die vervolgens in uw proces-verbaal van bevindingen. Over.`
+                    : `Ontvangen eenheid ${currentCallsign}. Zorg dat alle gehoorde getuigenverklaringen nauwkeurig en feitelijk worden opgenomen in jullie proces-verbaal van bevindingen. Over.`;
                 setTimeout(() => {
                     addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", reply, reply, false);
                     queueOcSpeech(reply, "RX: OPERATIONEEL CENTRUM");
@@ -2523,7 +2582,7 @@
 
             if (hasReportedTraffic && !hasReceivedFinalOC) {
                 if (!hasGivenSitrap) {
-                    const askSitrap = `Ontvangen ${currentStudent}, begrepen dat u op de kruising staat om het verkeer te regelen. Geef ook nog kort door wat de sitrap van het slachtoffer is, wat uw collega doet en of de ambulance met spoed moet komen. Over.`;
+                    const askSitrap = `Ontvangen eenheid ${currentCallsign}, begrepen dat u op de kruising staat om het verkeer te regelen. Geef ook nog kort door wat de sitrap van het slachtoffer is, wat uw collega doet en of de ambulance met spoed moet komen. Over.`;
                     setTimeout(() => {
                         addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", askSitrap, askSitrap, false);
                         queueOcSpeech(askSitrap, "RX: VRAAG SITRAP");
@@ -2534,21 +2593,22 @@
                 hasReceivedFinalOC = true;
                 markStepDone("step-einde", "4. Mededeling ontvangen: Zaans Medisch Centrum (Koningin Julianaweg, Zaanstad) & naar bureau");
 
-                const confirmTraffic = `Begrepen ${currentStudent}, wij hebben uw sitrap en verkeersregeling genoteerd. De ambulance komt direct met spoed naar u toe.`;
+                const confirmTraffic = `Begrepen eenheid ${currentCallsign}, wij hebben uw sitrap en verkeersregeling genoteerd. De ambulance komt direct met spoed naar u toe.`;
+                const finalMsg = getOcFinalMsg();
                 setTimeout(() => {
                     addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", confirmTraffic, confirmTraffic, false);
                     queueOcSpeech(confirmTraffic, "RX: OPERATIONEEL CENTRUM");
 
                     setTimeout(() => {
-                        addPortoLogEntry("OPERATIONEEL CENTRUM", "AFHANDELING", OC_MSG_FINAL, OC_MSG_FINAL, false);
-                        queueOcSpeech(OC_MSG_FINAL, "RX: ZIEKENHUIS & BUREAU");
+                        addPortoLogEntry("OPERATIONEEL CENTRUM", "AFHANDELING", finalMsg, finalMsg, false);
+                        queueOcSpeech(finalMsg, "RX: ZIEKENHUIS & BUREAU");
                     }, 1200);
                 }, 450);
                 return;
             }
 
             if (mentionsSitrap && !hasReportedTraffic) {
-                const reply = `Begrepen ${currentStudent}, wij zetten deze urgente sitrap direct met spoed door naar de ambulance. Welke taak wordt er nu op de kruising door u of uw collega voor het verkeer uitgevoerd? Over.`;
+                const reply = `Begrepen eenheid ${currentCallsign}, wij zetten deze urgente sitrap direct met spoed door naar de ambulance. Welke taak wordt er nu op de kruising door u of uw collega voor het verkeer uitgevoerd? Over.`;
                 setTimeout(() => {
                     addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", reply, reply, false);
                     queueOcSpeech(reply, "RX: OPERATIONEEL CENTRUM");
@@ -2563,8 +2623,8 @@
 
             // Overige realistische porto-vragen
             const genericReply = hasReceivedFinalOC
-                ? `Begrepen ${currentStudent}. U kunt nu aan het bureau jullie Proces-Verbaal van Bevindingen opstellen en hieronder inleveren. Operationeel Centrum uit.`
-                : `Operationeel Centrum voor ${currentStudent}: bericht ontvangen. Houd de kruising veilig en geef via de porto de sitrap en uw verkeerstaak door. Over.`;
+                ? `Begrepen eenheid ${currentCallsign}. U kunt nu aan het bureau jullie Proces-Verbaal van Bevindingen opstellen en hieronder inleveren. Operationeel Centrum uit.`
+                : `Operationeel Centrum voor eenheid ${currentCallsign}: bericht ontvangen. Houd de kruising veilig en geef via de porto de sitrap en uw verkeerstaak door. Over.`;
             setTimeout(() => {
                 addPortoLogEntry("OPERATIONEEL CENTRUM", "OC", genericReply, genericReply, false);
                 queueOcSpeech(genericReply, "RX: OPERATIONEEL CENTRUM");
@@ -3382,12 +3442,31 @@
         document.getElementById("scoreClassFilter").addEventListener("change", renderClassScoresTable);
 
         /* =====================================================================
+           DATABASE RESET
+        ===================================================================== */
+        window.resetDatabase = async function() {
+            if (!confirm("WAARSCHUWING: Alle ingeleverde teksten (PV Bevindingen & feedback), digibord-inhoud en scores worden definitief uit de database verwijderd. Doorgaan?")) return;
+            try {
+                await remove(ref(db, "les1_pv"));
+                await remove(ref(db, "les1_digibord"));
+                await remove(ref(db, "les1_voortgang"));
+                await remove(ref(db, "les1_pacman"));
+                const activeFeed = document.getElementById("teacherClassFilter")?.value || currentClass;
+                attachClassLivefeed(isTeacherUser ? activeFeed : currentClass);
+                alert("Alle teksten en gegevens zijn uit de database verwijderd.");
+            } catch (err) {
+                alert("Fout bij resetten van database: " + err.message);
+            }
+        };
+
+        /* =====================================================================
            LOGIN & START
         ===================================================================== */
         window.startLesson = async function() {
             const nameVal = document.getElementById("userFirstName").value.trim();
             const partnerVal = document.getElementById("userPartnerName").value.trim();
             const partner2Val = document.getElementById("userPartner2Name").value.trim();
+            const callsignVal = document.getElementById("userCallsign").value;
             const classVal = document.getElementById("userClass").value;
             const teacherVal = document.getElementById("isTeacherLogin").checked || nameVal.toLowerCase() === "docent";
 
@@ -3400,6 +3479,7 @@
             currentStudent = nameVal;
             currentPartner = partnerVal;
             currentPartner2 = partner2Val;
+            currentCallsign = callsignVal;
             currentClass = classVal;
             isTeacherUser = teacherVal;
             studentDbKey = `${currentClass}_${currentStudent}`.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
@@ -3431,7 +3511,7 @@
             document.getElementById("casusPartner2Input").value = currentPartner2;
 
             document.getElementById("topbar-info").textContent = `Kanaal: ${ch} (${currentClass})`;
-            document.getElementById("topbar-role").textContent = `Eenheid • ${currentStudent}`;
+            document.getElementById("topbar-role").textContent = `Eenheid • ${currentCallsign}`;
             resetPortoLCDIdle();
 
             const teacherWrap = document.getElementById("teacherClassFilterWrap");

@@ -38,25 +38,76 @@
             box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
 
-        /* ================= LOGIN OVERLAY ================= */
+      /* ================= LOGIN OVERLAY ================= */
         #login-overlay {
             position: fixed;
             inset: 0;
             background: var(--politie-blauw);
             display: flex;
             justify-content: center;
-            align-items: center;
+            align-items: flex-start;
+            overflow-y: auto;
             z-index: 3000;
-            padding: 16px;
+            padding: 20px 16px;
+        }
+        .login-wrapper {
+            display: flex;
+            gap: 22px;
+            justify-content: center;
+            align-items: stretch;
+            flex-wrap: wrap;
+            margin: auto;
+            max-width: 960px;
+            width: 100%;
+        }
+        .login-instruction-card {
+            background: #f8fafc;
+            padding: 28px;
+            border-radius: 6px;
+            width: 460px;
+            max-width: 100%;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+            border-top: 6px solid var(--politie-geel);
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: #333;
+        }
+        .login-instruction-card h2 {
+            color: var(--politie-blauw);
+            margin: 0 0 10px 0;
+            font-size: 18px;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--politie-geel);
+            padding-bottom: 8px;
+        }
+        .inst-step {
+            background: var(--wit);
+            border: 1px solid #d5dbe5;
+            border-left: 4px solid var(--politie-blauw);
+            border-radius: 4px;
+            padding: 9px 12px;
+            margin-bottom: 9px;
+        }
+        .inst-step strong {
+            color: var(--politie-blauw);
+            display: block;
+            margin-bottom: 2px;
+        }
+        .inst-tip {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-left: 4px solid var(--politie-geel);
+            border-radius: 4px;
+            padding: 9px 12px;
+            font-size: 12.5px;
+            margin-top: 10px;
         }
         .login-card {
             background: var(--wit);
-            padding: 32px;
+            padding: 28px 32px;
             border-radius: 6px;
             width: 440px;
             max-width: 100%;
-            max-height: 94vh;
-            overflow-y: auto;
             box-shadow: 0 12px 32px rgba(0,0,0,0.35);
             border-top: 6px solid var(--politie-geel);
         }

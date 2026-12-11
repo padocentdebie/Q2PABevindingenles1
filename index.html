@@ -1114,71 +1114,107 @@
 </head>
 <body>
 
-    <!-- ============================================================
-         INLOGSCHERM (12 NAVO-KLASSEN + ROEPNUMMER PER KOPPEL)
+   <!-- ============================================================
+         INLOGSCHERM (INSTRUCTIE + 12 NAVO-KLASSEN + ROEPNUMMER PER KOPPEL)
     ============================================================ -->
     <div id="login-overlay">
-        <div class="login-card">
-            <h2>LES 1: PV BEVINDINGEN</h2>
-            <p style="font-size:13px; color:#555; margin:0 0 18px 0;">
-                Log in met je naam, jullie roepnummer en NAVO-klas om de les te starten.
-            </p>
-            <div class="login-field">
-                <label for="userFirstName">Jouw naam:</label>
-                <input type="text" id="userFirstName" placeholder="Bijv. Lisa">
+        <div class="login-wrapper">
+
+            <!-- INSTRUCTIESCHERM VOOR KOPPELS -->
+            <div class="login-instruction-card">
+                <h2><i class="fa-solid fa-users"></i> Instructie: Inloggen &amp; Samenwerken</h2>
+                <p style="margin:0 0 12px 0;">
+                    Je werkt tijdens deze les deels zelfstandig en deels als <strong>koppel</strong> (of drietal bij een oneven aantal). Volg deze stappen:
+                </p>
+
+                <div class="inst-step">
+                    <strong>1. Vorm eerst een koppel</strong>
+                    Spreek vóór het inloggen af met wie je samenwerkt en kies samen <strong>één roepnummer</strong> (bijv. <code>41-01</code>).
+                </div>
+
+                <div class="inst-step">
+                    <strong>2. Vul op je eigen laptop in:</strong>
+                    • <b>Jouw naam:</b> Vul hier altijd <b>je eigen voornaam</b> in (verplicht).<br>
+                    • <b>Naam 2e collega:</b> Vul de voornaam van je partner in.<br>
+                    • <b>Roepnummer &amp; NAVO-klas:</b> Kies allebei hetzelfde roepnummer en jullie klas.
+                </div>
+
+                <div class="inst-step">
+                    <strong>3. Werkwijze per scherm:</strong>
+                    • <b>Scherm 1 &amp; 2 (Digibord &amp; OVT):</b> Ieder op de eigen laptop.<br>
+                    • <b>Scherm 3 (Casus &amp; PV):</b> Krijgen jullie allebei een andere locatie in het gebouw? Spreek af waar jullie gaan zitten en kies rechtsboven in het menu dezelfde locatie.<br>
+                    • <b>Porto &amp; PV inleveren:</b> De porto en het PV-vak synchroniseren niet tussen twee laptops. Overleg daarom vanaf <b>één laptop</b> en lever jullie gezamenlijke PV vanaf <b>één laptop</b> in.
+                </div>
+
+                <div class="inst-tip">
+                    <strong>Let op:</strong> Vul niet op twee laptops dezelfde naam bij <em>'Jouw naam'</em> in, anders overschrijf je elkaars OVT- en Pacman-scores.
+                </div>
             </div>
-            <div class="login-field">
-                <label for="userPartnerName">Naam 2e collega (tweetal, optioneel):</label>
-                <input type="text" id="userPartnerName" placeholder="Bijv. Sam">
+
+            <!-- INLOGKAART -->
+            <div class="login-card">
+                <h2>LES 1: PV BEVINDINGEN</h2>
+                <p style="font-size:13px; color:#555; margin:0 0 18px 0;">
+                    Log in met je naam, jullie roepnummer en NAVO-klas om de les te starten.
+                </p>
+                <div class="login-field">
+                    <label for="userFirstName">Jouw naam:</label>
+                    <input type="text" id="userFirstName" placeholder="Bijv. Lisa">
+                </div>
+                <div class="login-field">
+                    <label for="userPartnerName">Naam 2e collega (tweetal, optioneel):</label>
+                    <input type="text" id="userPartnerName" placeholder="Bijv. Sam">
+                </div>
+                <div class="login-field">
+                    <label for="userPartner2Name">Naam 3e collega (bij oneven aantal, drietal, optioneel):</label>
+                    <input type="text" id="userPartner2Name" placeholder="Bijv. Noah">
+                </div>
+                <div class="login-field">
+                    <label for="userCallsign">Roepnummer eenheid (per koppel/team):</label>
+                    <select id="userCallsign">
+                        <option value="41-01">41-01</option>
+                        <option value="41-02">41-02</option>
+                        <option value="41-03">41-03</option>
+                        <option value="41-04">41-04</option>
+                        <option value="41-05">41-05</option>
+                        <option value="41-06">41-06</option>
+                        <option value="41-07">41-07</option>
+                        <option value="41-08">41-08</option>
+                        <option value="41-09">41-09</option>
+                        <option value="41-10">41-10</option>
+                        <option value="41-11">41-11</option>
+                        <option value="41-12">41-12</option>
+                        <option value="41-13">41-13</option>
+                        <option value="41-14">41-14</option>
+                        <option value="41-15">41-15</option>
+                    </select>
+                </div>
+                <div class="login-field">
+                    <label for="userClass">NAVO-klas:</label>
+                    <select id="userClass">
+                        <option value="ALPHA">ALPHA</option>
+                        <option value="BRAVO">BRAVO</option>
+                        <option value="CHARLIE">CHARLIE</option>
+                        <option value="DELTA">DELTA</option>
+                        <option value="ECHO">ECHO</option>
+                        <option value="FOXTROT">FOXTROT</option>
+                        <option value="GOLF">GOLF</option>
+                        <option value="HOTEL">HOTEL</option>
+                        <option value="JULIETT">JULIETT</option>
+                        <option value="KILO">KILO</option>
+                        <option value="LIMA">LIMA</option>
+                        <option value="MIKE">MIKE</option>
+                    </select>
+                </div>
+                <div class="login-field" style="font-size:12px;">
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:normal; color:#333;">
+                        <input type="checkbox" id="isTeacherLogin">
+                        <span>Ik ben docent</span>
+                    </label>
+                </div>
+                <button class="btn-login" onclick="startLesson()">TOEGANG TOT DE LES →</button>
             </div>
-            <div class="login-field">
-                <label for="userPartner2Name">Naam 3e collega (bij oneven aantal, drietal, optioneel):</label>
-                <input type="text" id="userPartner2Name" placeholder="Bijv. Noah">
-            </div>
-            <div class="login-field">
-                <label for="userCallsign">Roepnummer eenheid (per koppel/team):</label>
-                <select id="userCallsign">
-                    <option value="41-01">41-01</option>
-                    <option value="41-02">41-02</option>
-                    <option value="41-03">41-03</option>
-                    <option value="41-04">41-04</option>
-                    <option value="41-05">41-05</option>
-                    <option value="41-06">41-06</option>
-                    <option value="41-07">41-07</option>
-                    <option value="41-08">41-08</option>
-                    <option value="41-09">41-09</option>
-                    <option value="41-10">41-10</option>
-                    <option value="41-11">41-11</option>
-                    <option value="41-12">41-12</option>
-                    <option value="41-13">41-13</option>
-                    <option value="41-14">41-14</option>
-                    <option value="41-15">41-15</option>
-                </select>
-            </div>
-            <div class="login-field">
-                <label for="userClass">NAVO-klas:</label>
-                <select id="userClass">
-                    <option value="ALPHA">ALPHA</option>
-                    <option value="BRAVO">BRAVO</option>
-                    <option value="CHARLIE">CHARLIE</option>
-                    <option value="DELTA">DELTA</option>
-                    <option value="ECHO">ECHO</option>
-                    <option value="FOXTROT">FOXTROT</option>
-                    <option value="GOLF">GOLF</option>
-                    <option value="HOTEL">HOTEL</option>
-                    <option value="JULIETT">JULIETT</option>
-                    <option value="KILO">KILO</option>
-                    <option value="LIMA">LIMA</option>
-                    <option value="MIKE">MIKE</option>
-                </select>
-            </div>
-            <div class="login-field" style="font-size:12px;">
-                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:normal; color:#333;">
-                    <input type="checkbox" id="isTeacherLogin">
-                    <span>Ik ben docent</span>
-                </label>
-            </div>
-            <button class="btn-login" onclick="startLesson()">TOEGANG TOT DE LES →</button>
+
         </div>
     </div>
 
